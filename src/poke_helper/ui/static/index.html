@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon Champions Helper (單打輔助台)</title>
+  <style>
+    :root {
+      --bg: #0d111a;
+      --panel: #151c2c;
+      --panel-alt: #1b2438;
+      --border: #2a3754;
+      --text: #e7eefc;
+      --muted: #8ea0c2;
+      --accent: #58a6ff;
+      --player: #5e7cff;
+      --opp: #ff5d7a;
+      --good: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+      background: var(--panel-alt); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.live { background: rgba(52, 211, 153, .15); border-color: var(--good); color: var(--good); }
+    .pill.opp { background: rgba(255, 93, 122, .16); border-color: var(--opp); color: #ff98ab; }
+    .pill.player { background: rgba(94, 124, 255, .16); border-color: var(--player); color: #9db2ff; }
+    .tabs { display: flex; gap: 6px; }
+    button {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #06101f; border-color: var(--accent); font-weight: 600; }
+    button.danger { background: rgba(255, 93, 122, .18); border-color: var(--opp); color: #ff9eb0; }
+    button.active-tab { background: var(--accent); color: #06101f; border-color: var(--accent); font-weight: 600; }
+    main { padding: 16px 20px; max-width: 1540px; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .grid { display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; gap: 16px; }
+    @media (max-width: 1120px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 10px 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+    input, select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 10px; font-size: 13px;
+    }
+    .hp-bar-bg { height: 10px; background: #0a0f18; border-radius: 999px; overflow: hidden; margin: 6px 0; }
+    .hp-bar-fill { height: 100%; background: var(--good); transition: width .25s ease; }
+    .mon-row {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px; margin-bottom: 8px;
+    }
+    .mon-row.active-player { border-color: var(--player); }
+    .mon-row.active-opp { border-color: var(--opp); }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .timeline { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .ev {
+      padding: 7px 10px; border-radius: 8px; background: var(--panel-alt);
+      border-left: 3px solid var(--border); font-size: 13px;
+    }
+    .ev.opponent { border-left-color: var(--opp); }
+    .ev.player { border-left-color: var(--player); }
+    .ev.neutral { border-left-color: var(--warn); }
+    .metrics-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+    .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .meta-table td, .meta-table th { padding: 5px 6px; border-bottom: 1px solid rgba(42,55,84,.6); text-align: left; }
+    .revealed { text-decoration: line-through; color: var(--muted); }
+    canvas { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; cursor: crosshair; }
+    pre { background: #0a0f18; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      ⚡ Pokémon Champions 單打輔助台
+      <span id="statusPill" class="pill">待機中</span>
+      <span id="scenePill" class="pill">場景: unknown</span>
+    </div>
+    <div class="tabs">
+      <button class="active-tab" onclick="switchTab('live', this)">即時對戰輔助</button>
+      <button onclick="switchTab('calc', this)">傷害 / 逆推計算</button>
+      <button onclick="switchTab('roi', this)">ROI 視覺標定</button>
+      <button onclick="switchTab('history', this)">歷史復盤庫</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: LIVE HUD -->
+    <section id="tab-live" class="view active">
+      <div class="card">
+        <div class="controls">
+          <button class="primary" onclick="startAdb()">▶ 啟動手機 ADB 硬件流 (1600×720 / 2FPS)</button>
+          <button onclick="startReplayPrompt()">🎬 離線回放錄屏</button>
+          <button class="danger" onclick="stopCapture()">■ 停止並存檔</button>
+          <button onclick="resetSession()">↻ 開啟新對局</button>
+          <button onclick="syncMeta()">📊 同步手機 pdetail 賽季數據</button>
+          <span id="metaBadge" class="pill">賽季數據: 0 條</span>
+        </div>
+        <div class="metrics-bar" id="metricsBar">
+          <span>已處理幀: 0</span>
+          <span>OCR 觸發: 0</span>
+          <span>幀差跳過率: 0%</span>
+          <span>單幀均耗時: 0 ms</span>
+          <span>歷史彈窗校準: 0 次</span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <!-- Column 1: Active Matchup & Opponent Tracker -->
+        <div>
+          <div class="card">
+            <h3>場上對位 & 50 級速度線</h3>
+            <div id="speedBox" style="font-size:13px;color:var(--muted);">等待識別雙方上場寶可夢…</div>
+            <div id="weaknessBox" style="margin-top:10px;font-size:13px;"></div>
+          </div>
+
+          <div class="card">
+            <h3>對手已暴露配置追蹤 <span class="pill opp">Opponent</span></h3>
+            <div id="oppTeamList"></div>
+            <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
+              <input id="manActor" placeholder="手動補充對手寶可夢" list="pokeList" style="width:140px;" />
+              <input id="manMove" placeholder="招式(選填)" list="moveList" style="width:110px;" />
+              <input id="manItem" placeholder="道具(選填)" list="itemList" style="width:110px;" />
+              <button onclick="submitManual()">+ 記錄</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>我方陣容 & 招式傷害估算 <span class="pill player">Player</span></h3>
+            <div id="playerTeamList"></div>
+            <div id="damageList" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <!-- Column 2: Season Meta Stats (pdetail) -->
+        <div>
+          <div class="card">
+            <h3>當季官方天梯配置預測 (pdetail)</h3>
+            <div id="metaBox" style="font-size:13px;color:var(--muted);">
+              對手寶可夢上場後，自動顯示當前賽季 Top 招式（劃掉已暴露招式）、道具、特性、性格與主流能力分配。
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 3: Live Turn Timeline -->
+        <div>
+          <div class="card">
+            <h3>
+              逐回合操作時間線
+              <span id="turnBadge" class="pill">回合 1</span>
+            </h3>
+            <div id="timeline" class="timeline"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DAMAGE & REVERSE CALC -->
+    <section id="tab-calc" class="view">
+      <div class="card">
+        <h3>50 級傷害估算 & 精確掉血逆推（結合歷史記錄 HP 差值）</h3>
+        <div class="controls">
+          <input id="cAtk" placeholder="攻擊方 (如 西獅海壬)" list="pokeList" value="西獅海壬" />
+          <input id="cMove" placeholder="招式 (如 月亮之力)" list="moveList" value="月亮之力" />
+          <input id="cDef" placeholder="防禦方 (如 貓鼬斬)" list="pokeList" value="貓鼬斬" />
+          <input id="cDefHp" type="number" placeholder="防禦方總HP(選填)" value="167" style="width:140px;" />
+          <input id="cObsDmg" type="number" placeholder="實測掉血量(逆推用)" value="160" style="width:155px;" />
+          <label style="font-size:13px;"><input id="cCrit" type="checkbox" checked /> 擊中要害</label>
+          <button class="primary" onclick="runDamageCalc()">計算 / 逆推</button>
+        </div>
+        <div id="calcOutput" style="margin-top:10px;font-size:14px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ROI CALIBRATOR -->
+    <section id="tab-roi" class="view">
+      <div class="card">
+        <h3>視覺 ROI 標定與單幀實測</h3>
+        <div class="controls">
+          <input type="file" id="roiFile" accept="image/*" />
+          <button class="primary" onclick="uploadRoiPreview()">🔍 上傳截圖並測試識別</button>
+          <button onclick="grabAdbFrame()">📱 從手機即時抓取 1 幀校準</button>
+          <select id="roiKeySelect"></select>
+          <button onclick="saveRoiProfile()">💾 保存 ROI 配置到 YAML</button>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin-top:0;">
+          在下方畫布上選擇左側 ROI 鍵名後，直接拖曳滑鼠框選新區域即可微調座標並保存。
+        </p>
+        <canvas id="roiCanvas" width="960" height="432"></canvas>
+        <pre id="roiResult">尚未運行單幀測試。</pre>
+      </div>
+    </section>
+
+    <!-- TAB 4: HISTORY ARCHIVE -->
+    <section id="tab-history" class="view">
+      <div class="card">
+        <h3>歷史對局復盤庫 (SQLite 永久留檔)</h3>
+        <button onclick="loadHistoryList()">↻ 刷新列表</button>
+        <div id="historyList" style="margin-top:12px;"></div>
+        <pre id="historyDetail" style="display:none;margin-top:12px;"></pre>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="pokeList"></datalist>
+  <datalist id="moveList"></datalist>
+  <datalist id="itemList"></datalist>
+
+  <script>
+    let currentState = null;
+    let roiProfile = null;
+    let roiImage = null;
+    let dragStart = null;
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active-tab'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active-tab');
+      if (name === 'history') loadHistoryList();
+      if (name === 'roi') loadRoiConfig();
+    }
+
+    async function loadCatalog() {
+      const res = await fetch('/api/catalog').then(r => r.json());
+      const fill = (id, arr) => {
+        document.getElementById(id).innerHTML = arr.map(x => `<option value="${x}"></option>`).join('');
+      };
+      fill('pokeList', res.pokemon);
+      fill('moveList', res.moves);
+      fill('itemList', res.items);
+    }
+
+    function renderSnapshot(snap) {
+      currentState = snap;
+      const pill = document.getElementById('statusPill');
+      pill.textContent = snap.running ? `運行中: ${snap.mode}` : '待機中';
+      pill.className = snap.running ? 'pill live' : 'pill';
+      document.getElementById('scenePill').textContent = `場景: ${snap.scene}`;
+      document.getElementById('metaBadge').textContent = `賽季數據: ${snap.meta_entries} 形態`;
+      document.getElementById('turnBadge').textContent = `回合 ${snap.session.turn}`;
+
+      const m = snap.metrics || {};
+      document.getElementById('metricsBar').innerHTML = `
+        <span>已處理幀: <b>${m.frames_processed ?? 0}</b></span>
+        <span>OCR 觸發: <b>${m.ocr_triggered_frames ?? 0}</b></span>
+        <span>幀差跳過率: <b>${m.skip_rate_pct ?? 0}%</b></span>
+        <span>單幀均耗時: <b>${m.avg_frame_ms ?? 0} ms</b></span>
+        <span>歷史彈窗校準: <b>${m.history_modal_syncs ?? 0} 次</b></span>
+        ${snap.last_error ? `<span style="color:var(--opp)">錯誤: ${snap.last_error}</span>` : ''}
+      `;
+
+      // Speed & Weaknesses
+      const adv = snap.advice || {};
+      const sp = adv.speed_comparison;
+      if (sp) {
+        document.getElementById('speedBox').innerHTML = `
+          <div style="color:var(--warn);font-weight:600;margin-bottom:6px;">${sp.verdict}</div>
+          <table class="meta-table">
+            <tr><th>方</th><th>種族</th><th>無速</th><th>滿速</th><th>極速</th><th>圍巾極速</th></tr>
+            <tr>
+              <td><span class="pill player">${sp.player.name}</span></td>
+              <td>${sp.player.base_speed}</td><td>${sp.player.uninvested}</td>
+              <td>${sp.player.max_neutral}</td><td><b>${sp.player.max_positive}</b></td><td>${sp.player.max_scarf}</td>
+            </tr>
+            <tr>
+              <td><span class="pill opp">${sp.opponent.name}</span></td>
+              <td>${sp.opponent.base_speed}</td><td>${sp.opponent.uninvested}</td>
+              <td>${sp.opponent.max_neutral}</td><td><b>${sp.opponent.max_positive}</b></td><td>${sp.opponent.max_scarf}</td>
+            </tr>
+          </table>`;
+      } else {
+        document.getElementById('speedBox').textContent = '等待識別雙方上場寶可夢…';
+      }
+
+      if (adv.opponent_weaknesses) {
+        const w = adv.opponent_weaknesses;
+        document.getElementById('weaknessBox').innerHTML = `
+          <div>對手弱點：
+            ${w['4x'].map(t => `<span class="pill opp">4x ${t}</span>`).join(' ')}
+            ${w['2x'].map(t => `<span class="pill" style="border-color:var(--warn);color:var(--warn);">2x ${t}</span>`).join(' ')}
+            ${w['0x'].map(t => `<span class="pill">0x ${t}</span>`).join(' ')}
+          </div>`;
+      } else {
+        document.getElementById('weaknessBox').innerHTML = '';
+      }
+
+      // Opponent Team
+      const oppTeam = Object.values(snap.session.opponent_team || {});
+      document.getElementById('oppTeamList').innerHTML = oppTeam.length ? oppTeam.map(mon => `
+        <div class="mon-row ${mon.is_active ? 'active-opp' : ''}">
+          <div style="display:flex;justify-content:space-between;">
+            <b>${mon.name} ${mon.is_active ? '⚔️' : ''} ${mon.is_fainted ? '💀' : ''}</b>
+            <span>${mon.is_fainted ? '0%' : mon.hp_pct + '%'}</span>
+          </div>
+          <div class="hp-bar-bg"><div class="hp-bar-fill" style="width:${mon.is_fainted ? 0 : mon.hp_pct}%;background:${mon.hp_pct < 25 ? '#ff5d7a' : mon.hp_pct < 50 ? '#fbbf24' : '#34d399'}"></div></div>
+          <div class="tag-row">
+            ${mon.item ? `<span class="pill">道具: ${mon.item}</span>` : ''}
+            ${mon.ability ? `<span class="pill">特性: ${mon.ability}</span>` : ''}
+            ${mon.status ? `<span class="pill opp">${mon.status}</span>` : ''}
+            ${(mon.moves || []).map(mv => `<span class="pill opp">${mv.name} (${mv.pp_used})</span>`).join('')}
+          </div>
+        </div>
+      `).join('') : '<div style="color:var(--muted);font-size:13px;">尚無對手暴露記錄</div>';
+
+      // Player Team
+      const plTeam = Object.values(snap.session.player_team || {});
+      document.getElementById('playerTeamList').innerHTML = plTeam.length ? plTeam.map(mon => `
+        <div class="mon-row ${mon.is_active ? 'active-player' : ''}">
+          <div style="display:flex;justify-content:space-between;">
+            <b>${mon.name} ${mon.is_active ? '⚔️' : ''}</b>
+            <span>${mon.hp_current !== null ? `${mon.hp_current}/${mon.hp_max}` : `${mon.hp_pct}%`}</span>
+          </div>
+          <div class="tag-row">
+            ${mon.item ? `<span class="pill">${mon.item}</span>` : ''}
+            ${(mon.moves || []).map(mv => `<span class="pill player">${mv.name} ${mv.pp_current ?? '?'}/${mv.pp_max ?? '?'}</span>`).join('')}
+          </div>
+        </div>
+      `).join('') : '<div style="color:var(--muted);font-size:13px;">等待選隊或上場畫面…</div>';
+
+      // Quick Damage estimates
+      const dmgs = adv.damage_estimates || [];
+      document.getElementById('damageList').innerHTML = dmgs.length ? `
+        <table class="meta-table">
+          <tr><th>我方招式</th><th>預估傷害%</th><th>擊倒判定</th></tr>
+          ${dmgs.map(d => `<tr><td>${d.move_name}</td><td>${d.min_pct}% - ${d.max_pct}%</td><td>${d.ko_summary}</td></tr>`).join('')}
+        </table>` : '';
+
+      // Season Meta (pdetail)
+      const meta = adv.opponent_meta;
+      if (meta) {
+        document.getElementById('metaBox').innerHTML = `
+          <div style="margin-bottom:8px;"><b>最可能未暴露招式 (Top 5)</b>：
+            ${meta.predicted_unrevealed_moves.map(m => `<span class="pill opp">${m.name} ${m.usage_pct}%</span>`).join(' ')}
+          </div>
+          <table class="meta-table">
+            <tr><th>常見招式</th><th>攜帶率</th></tr>
+            ${meta.top_moves.map(m => `<tr class="${m.revealed ? 'revealed' : ''}"><td>${m.name}${m.revealed ? ' (已暴露)' : ''}</td><td>${m.usage_pct}%</td></tr>`).join('')}
+          </table>
+          <div style="margin-top:10px;"><b>常見道具</b>：${meta.top_items.map(i => `<span class="pill">${i.name} ${i.usage_pct}%</span>`).join(' ')}</div>
+          <div style="margin-top:6px;"><b>常見特性</b>：${meta.top_abilities.map(a => `<span class="pill">${a.name} ${a.usage_pct}%</span>`).join(' ')}</div>
+          <div style="margin-top:6px;"><b>常見性格</b>：${meta.top_natures.map(n => `<span class="pill">${n.name} ${n.usage_pct}%</span>`).join(' ')}</div>
+          <div style="margin-top:6px;"><b>主流能力分配</b>：${meta.top_spreads.map(s => `<span class="pill">${s.label} (${s.usage_pct}%)</span>`).join(' ')}</div>
+        `;
+      } else {
+        document.getElementById('metaBox').innerHTML = '<div style="color:var(--muted);">尚無對應賽季數據（可點擊上方「同步手機 pdetail 賽季數據」導入）。</div>';
+      }
+
+      // Timeline
+      const events = (snap.session.events || []).slice().reverse();
+      document.getElementById('timeline').innerHTML = events.length ? events.map(ev => `
+        <div class="ev ${ev.side}">
+          <span class="pill">T${ev.turn}</span>
+          <span class="pill">${ev.source === 'history_modal' ? '📋歷史校準' : ev.source === 'manual' ? '✏️手動' : '🎥即時'}</span>
+          ${ev.detail}
+        </div>
+      `).join('') : '<div style="color:var(--muted);font-size:13px;">尚未記錄操作事件</div>';
+    }
+
+    async function startAdb() {
+      const res = await fetch('/api/capture/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode: 'adb', size: '1600x720', fps: 2.0})
+      }).then(r => r.json());
+      renderSnapshot(res);
+    }
+    async function startReplayPrompt() {
+      const p = prompt('輸入本地 .h264 / .mp4 或錄屏目錄路徑：');
+      if (!p) return;
+      const res = await fetch('/api/capture/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode: 'replay', replay_path: p, fps: 2.0})
+      }).then(r => r.json());
+      renderSnapshot(res);
+    }
+    async function stopCapture() { renderSnapshot(await fetch('/api/capture/stop', {method: 'POST'}).then(r => r.json())); }
+    async function resetSession() { renderSnapshot(await fetch('/api/session/reset', {method: 'POST'}).then(r => r.json())); }
+    async function syncMeta() {
+      const r = await fetch('/api/meta/sync', {method: 'POST'});
+      const data = await r.json();
+      alert(r.ok ? `同步完成：${data.synced_files.join(', ')} (共 ${data.entry_count} 形態)` : `同步失敗：${data.detail}`);
+      renderSnapshot(await fetch('/api/status').then(x => x.json()));
+    }
+    async function submitManual() {
+      const actor = document.getElementById('manActor').value.trim();
+      if (!actor) return;
+      const res = await fetch('/api/session/manual', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          side: 'opponent',
+          actor,
+          move: document.getElementById('manMove').value.trim() || null,
+          item: document.getElementById('manItem').value.trim() || null
+        })
+      }).then(r => r.json());
+      if (res.snapshot) renderSnapshot(res.snapshot);
+      document.getElementById('manMove').value = '';
+    }
+    async function runDamageCalc() {
+      const res = await fetch('/api/calc/damage', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          attacker: document.getElementById('cAtk').value,
+          move: document.getElementById('cMove').value,
+          defender: document.getElementById('cDef').value,
+          defender_hp_override: Number(document.getElementById('cDefHp').value) || null,
+          observed_damage: Number(document.getElementById('cObsDmg').value) || null,
+          is_crit: document.getElementById('cCrit').checked
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('calcOutput').textContent = data.detail; return; }
+      const r = data.result;
+      let html = `<div><b>${r.move_name}</b>（${r.effectiveness}x）：<b>${r.min_dmg} - ${r.max_dmg}</b> / ${r.defender_hp} (${r.min_pct}% - ${r.max_pct}%) — <b>${r.ko_summary}</b></div>`;
+      if (data.reverse_inference) {
+        html += `<div style="margin-top:8px;"><b>實測掉血逆推可能配置</b>：<ul>` +
+          (data.reverse_inference.length
+            ? data.reverse_inference.map(x => `<li>${x.preset}：區間 ${x.range} (${x.pct})</li>`).join('')
+            : '<li>超出常規滿攻/眼鏡區間（請確認防禦方耐久或能力變化）</li>') + `</ul></div>`;
+      }
+      document.getElementById('calcOutput').innerHTML = html;
+    }
+
+    // ROI Calibrator
+    async function loadRoiConfig() {
+      roiProfile = await fetch('/api/roi').then(r => r.json());
+      const sel = document.getElementById('roiKeySelect');
+      sel.innerHTML = Object.entries(roiProfile.rois)
+        .filter(([, v]) => Array.isArray(v) && typeof v[0] === 'number')
+        .map(([k]) => `<option value="${k}">${k}</option>`).join('');
+      drawRoiCanvas();
+    }
+    function drawRoiCanvas() {
+      const c = document.getElementById('roiCanvas');
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (roiImage) ctx.drawImage(roiImage, 0, 0, c.width, c.height);
+      else { ctx.fillStyle = '#0a0f18'; ctx.fillRect(0, 0, c.width, c.height); }
+      if (!roiProfile) return;
+      const activeKey = document.getElementById('roiKeySelect').value;
+      for (const [k, v] of Object.entries(roiProfile.rois)) {
+        if (!Array.isArray(v) || typeof v[0] !== 'number') continue;
+        ctx.strokeStyle = (k === activeKey) ? '#fbbf24' : 'rgba(88,166,255,0.6)';
+        ctx.lineWidth = (k === activeKey) ? 2.5 : 1;
+        ctx.strokeRect(v[0]*c.width, v[1]*c.height, (v[2]-v[0])*c.width, (v[3]-v[1])*c.height);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.font = '11px monospace';
+        ctx.fillText(k, v[0]*c.width + 3, v[1]*c.height + 12);
+      }
+    }
+    const canvas = document.getElementById('roiCanvas');
+    canvas.addEventListener('mousedown', e => {
+      const rect = canvas.getBoundingClientRect();
+      dragStart = [(e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height];
+    });
+    canvas.addEventListener('mouseup', e => {
+      if (!dragStart || !roiProfile) return;
+      const rect = canvas.getBoundingClientRect();
+      const end = [(e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height];
+      const key = document.getElementById('roiKeySelect').value;
+      roiProfile.rois[key] = [
+        Number(Math.min(dragStart[0], end[0]).toFixed(3)),
+        Number(Math.min(dragStart[1], end[1]).toFixed(3)),
+        Number(Math.max(dragStart[0], end[0]).toFixed(3)),
+        Number(Math.max(dragStart[1], end[1]).toFixed(3)),
+      ];
+      dragStart = null;
+      drawRoiCanvas();
+    });
+    document.getElementById('roiKeySelect').addEventListener('change', drawRoiCanvas);
+
+    async function uploadRoiPreview() {
+      const f = document.getElementById('roiFile').files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => { roiImage = new Image(); roiImage.onload = drawRoiCanvas; roiImage.src = reader.result; };
+      reader.readAsDataURL(f);
+      const fd = new FormData(); fd.append('file', f);
+      const res = await fetch('/api/roi/preview', {method: 'POST', body: fd}).then(r => r.json());
+      document.getElementById('roiResult').textContent = JSON.stringify(res, null, 2);
+    }
+    async function grabAdbFrame() {
+      const r = await fetch('/api/roi/grab_adb', {method: 'POST'});
+      const res = await r.json();
+      if (!r.ok) { document.getElementById('roiResult').textContent = res.detail; return; }
+      if (res.image_data_url) {
+        roiImage = new Image(); roiImage.onload = drawRoiCanvas; roiImage.src = res.image_data_url;
+        delete res.image_data_url;
+      }
+      document.getElementById('roiResult').textContent = JSON.stringify(res, null, 2);
+    }
+    async function saveRoiProfile() {
+      const res = await fetch('/api/roi', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(roiProfile)
+      }).then(r => r.json());
+      alert('已保存至 ' + res.saved_to);
+    }
+
+    async function loadHistoryList() {
+      const rows = await fetch('/api/sessions').then(r => r.json());
+      document.getElementById('historyList').innerHTML = rows.length ? `
+        <table class="meta-table">
+          <tr><th>對局 ID</th><th>時間</th><th>回合</th><th>事件數</th><th>我方</th><th>對手</th><th>操作</th></tr>
+          ${rows.map(r => `<tr>
+            <td>${r.session_id}</td><td>${r.started_at.slice(0,19)}</td><td>${r.turns}</td><td>${r.event_count}</td>
+            <td>${r.player_summary || '—'}</td><td>${r.opponent_summary || '—'}</td>
+            <td><button onclick="viewHistory('${r.session_id}')">查看復盤</button></td>
+          </tr>`).join('')}
+        </table>` : '<div style="color:var(--muted);">尚無已保存的歷史對局</div>';
+    }
+    async function viewHistory(id) {
+      const md = await fetch(`/api/sessions/${id}/markdown`).then(r => r.text());
+      const pre = document.getElementById('historyDetail');
+      pre.style.display = 'block';
+      pre.textContent = md;
+    }
+
+    // Boot
+    loadCatalog();
+    fetch('/api/status').then(r => r.json()).then(renderSnapshot);
+    const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${wsProto}//${location.host}/ws/live`);
+    ws.onmessage = e => renderSnapshot(JSON.parse(e.data));
+  </script>
+</body>
+</html>

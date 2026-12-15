@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+data/battles.db
+data/meta_cache/*.json
+data/captures/
+source/*.apks
+*.h264
+*.mp4
+*.log
