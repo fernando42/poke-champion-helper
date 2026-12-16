@@ -8,6 +8,7 @@ from pathlib import Path
 import uvicorn
 
 from poke_helper.capture.meta_sync import sync_pdetail_from_device
+from poke_helper.data.catalog_builder import build_structured_catalog
 from poke_helper.pipeline import BattlePipeline
 from poke_helper.state.storage import export_session_markdown
 
@@ -23,6 +24,9 @@ def main(argv: list[str] | None = None) -> int:
     p_sync = sub.add_parser("sync-meta", help="Sync plaintext Season pdetail-*.json stats from connected Android device")
     p_sync.add_argument("--out", default="data/meta_cache")
     p_sync.add_argument("--serial", default=None)
+
+    p_cat = sub.add_parser("update-catalog", help="Fetch and rebuild full structured data/catalog/*.json from PokeAPI")
+    p_cat.add_argument("--out", default="data/catalog")
 
     p_rep = sub.add_parser("replay", help="Run offline battle replay on a .h264/.mp4 file or directory")
     p_rep.add_argument("path", help="Path to recording file or directory")
@@ -40,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Synced {len(files)} season meta files to {args.out}:")
         for f in files:
             print(f"  - {f.name} ({f.stat().st_size} bytes)")
+        return 0
+
+    if args.command == "update-catalog":
+        counts = build_structured_catalog(args.out)
+        print(f"Rebuilt structured catalog in {args.out}:", counts)
         return 0
 
     if args.command == "replay":

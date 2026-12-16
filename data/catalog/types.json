@@ -1,0 +1,164 @@
+[
+  {
+    "id": 1,
+    "key": "一般",
+    "zh_hant": "一般",
+    "zh_hans": "一般",
+    "en": "Normal",
+    "ja": "ノーマル",
+    "ko": "노말"
+  },
+  {
+    "id": 2,
+    "key": "格鬥",
+    "zh_hant": "格鬥",
+    "zh_hans": "格斗",
+    "en": "Fighting",
+    "ja": "かくとう",
+    "ko": "격투"
+  },
+  {
+    "id": 3,
+    "key": "飛行",
+    "zh_hant": "飛行",
+    "zh_hans": "飞行",
+    "en": "Flying",
+    "ja": "ひこう",
+    "ko": "비행"
+  },
+  {
+    "id": 4,
+    "key": "毒",
+    "zh_hant": "毒",
+    "zh_hans": "毒",
+    "en": "Poison",
+    "ja": "どく",
+    "ko": "독"
+  },
+  {
+    "id": 5,
+    "key": "地面",
+    "zh_hant": "地面",
+    "zh_hans": "地面",
+    "en": "Ground",
+    "ja": "じめん",
+    "ko": "땅"
+  },
+  {
+    "id": 6,
+    "key": "岩石",
+    "zh_hant": "岩石",
+    "zh_hans": "岩石",
+    "en": "Rock",
+    "ja": "いわ",
+    "ko": "바위"
+  },
+  {
+    "id": 7,
+    "key": "蟲",
+    "zh_hant": "蟲",
+    "zh_hans": "虫",
+    "en": "Bug",
+    "ja": "むし",
+    "ko": "벌레"
+  },
+  {
+    "id": 8,
+    "key": "幽靈",
+    "zh_hant": "幽靈",
+    "zh_hans": "幽灵",
+    "en": "Ghost",
+    "ja": "ゴースト",
+    "ko": "고스트"
+  },
+  {
+    "id": 9,
+    "key": "鋼",
+    "zh_hant": "鋼",
+    "zh_hans": "钢",
+    "en": "Steel",
+    "ja": "はがね",
+    "ko": "강철"
+  },
+  {
+    "id": 10,
+    "key": "火",
+    "zh_hant": "火",
+    "zh_hans": "火",
+    "en": "Fire",
+    "ja": "ほのお",
+    "ko": "불꽃"
+  },
+  {
+    "id": 11,
+    "key": "水",
+    "zh_hant": "水",
+    "zh_hans": "水",
+    "en": "Water",
+    "ja": "みず",
+    "ko": "물"
+  },
+  {
+    "id": 12,
+    "key": "草",
+    "zh_hant": "草",
+    "zh_hans": "草",
+    "en": "Grass",
+    "ja": "くさ",
+    "ko": "풀"
+  },
+  {
+    "id": 13,
+    "key": "電",
+    "zh_hant": "電",
+    "zh_hans": "电",
+    "en": "Electric",
+    "ja": "でんき",
+    "ko": "전기"
+  },
+  {
+    "id": 14,
+    "key": "超能力",
+    "zh_hant": "超能力",
+    "zh_hans": "超能力",
+    "en": "Psychic",
+    "ja": "エスパー",
+    "ko": "에스퍼"
+  },
+  {
+    "id": 15,
+    "key": "冰",
+    "zh_hant": "冰",
+    "zh_hans": "冰",
+    "en": "Ice",
+    "ja": "こおり",
+    "ko": "얼음"
+  },
+  {
+    "id": 16,
+    "key": "龍",
+    "zh_hant": "龍",
+    "zh_hans": "龙",
+    "en": "Dragon",
+    "ja": "ドラゴン",
+    "ko": "드래곤"
+  },
+  {
+    "id": 17,
+    "key": "惡",
+    "zh_hant": "惡",
+    "zh_hans": "恶",
+    "en": "Dark",
+    "ja": "あく",
+    "ko": "악"
+  },
+  {
+    "id": 18,
+    "key": "妖精",
+    "zh_hant": "妖精",
+    "zh_hans": "妖精",
+    "en": "Fairy",
+    "ja": "フェアリー",
+    "ko": "페어리"
+  }
+]

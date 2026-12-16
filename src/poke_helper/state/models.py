@@ -72,7 +72,9 @@ class PokemonBattleState(BaseModel):
 
 class FieldState(BaseModel):
     weather: str | None = None
+    weather_turns: str | None = None
     terrain: str | None = None
+    terrain_turns: str | None = None
     trick_room: bool = False
     player_tailwind: bool = False
     opponent_tailwind: bool = False
@@ -85,6 +87,7 @@ class OperationEvent(BaseModel):
     event_type: EventType
     actor: str | None = None
     move: str | None = None
+    action_order: int | None = None  # 1..4 execution order within the turn for MOVE_USED
     item: str | None = None
     ability: str | None = None
     hp_before: int | None = None
@@ -95,15 +98,31 @@ class OperationEvent(BaseModel):
     source: EventSource = EventSource.LIVE
 
 
+class SpeedProof(BaseModel):
+    turn: int
+    faster_side: Literal["player", "opponent"]
+    faster_pokemon: str
+    faster_move: str
+    slower_side: Literal["player", "opponent"]
+    slower_pokemon: str
+    slower_move: str
+    note: str
+
+
 class BattleSession(BaseModel):
     session_id: str
-    format: str = "singles"
+    format: str = "singles"  # "singles" | "doubles"
+    phase: Literal["preview", "command", "executing"] = "command"
+    selecting_pokemon: str | None = None  # Active player Pokémon currently highlighted for command input
     started_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     ended_at: str | None = None
     turn: int = 1
     player_active: str | None = None
     opponent_active: str | None = None
+    player_actives: list[str] = Field(default_factory=list)
+    opponent_actives: list[str] = Field(default_factory=list)
     player_team: dict[str, PokemonBattleState] = Field(default_factory=dict)
     opponent_team: dict[str, PokemonBattleState] = Field(default_factory=dict)
     field: FieldState = Field(default_factory=FieldState)
+    speed_proofs: list[SpeedProof] = Field(default_factory=list)
     events: list[OperationEvent] = Field(default_factory=list)

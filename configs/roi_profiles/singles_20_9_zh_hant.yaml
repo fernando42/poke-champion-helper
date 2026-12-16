@@ -1,11 +1,14 @@
-name: singles_20_9_zh_hant
-description: "Pokémon Champions Singles (3v3) 20:9 landscape (e.g. 3200x1440 / 1600x720 / 1280x576), Traditional Chinese UI"
-format: singles
+name: default_20_9_zh_hant
+description: "Pokémon Champions Singles (3v3) & Doubles (4v4) auto-detect 20:9 landscape (3200x1440 / 1600x720 / 1280x576), Traditional Chinese UI"
+format: auto
 language: zh-Hant
 aspect_ratio: 2.222
 
 # All ROI coordinates are normalized [x1, y1, x2, y2] in [0.0, 1.0].
 rois:
+  # Field / Weather / Terrain Banner (top-left, shared by Singles & Doubles)
+  field_status_banner: [0.155, 0.012, 0.425, 0.075]
+
   # Team Preview
   team_preview_header: [0.42, 0.01, 0.60, 0.08]
   team_preview_prompt: [0.37, 0.18, 0.58, 0.30]
@@ -17,17 +20,29 @@ rois:
     - [0.135, 0.616, 0.310, 0.716]
     - [0.135, 0.734, 0.310, 0.834]
 
-  # Command Select / Active Battle HUD (Singles)
+  # Command Select / Active Battle HUD (Singles + Doubles right/left slots)
   command_badge: [0.80, 0.21, 0.94, 0.27]
   opponent_hud_card: [0.785, 0.015, 0.960, 0.155]
   opponent_name: [0.830, 0.025, 0.935, 0.075]
   opponent_hp_bar: [0.840, 0.088, 0.945, 0.125]
   opponent_hp_text: [0.880, 0.100, 0.948, 0.148]
 
+  # Doubles 2nd opponent slot (left of primary top-right card)
+  doubles_opponent_slot_0: [0.618, 0.015, 0.785, 0.148]
+  doubles_opponent_slot_0_hp_bar: [0.675, 0.088, 0.778, 0.125]
+  doubles_opponent_slot_1: [0.788, 0.015, 0.958, 0.148]
+  doubles_opponent_slot_1_hp_bar: [0.842, 0.088, 0.948, 0.125]
+
   player_hud_card: [0.040, 0.865, 0.220, 0.992]
   player_name: [0.085, 0.880, 0.195, 0.930]
   player_hp_bar: [0.095, 0.935, 0.205, 0.970]
   player_hp_text: [0.120, 0.950, 0.208, 0.992]
+
+  # Doubles 2 player slots (bottom-left side-by-side)
+  doubles_player_slot_0: [0.040, 0.865, 0.215, 0.992]
+  doubles_player_slot_0_hp_bar: [0.095, 0.935, 0.205, 0.970]
+  doubles_player_slot_1: [0.208, 0.865, 0.382, 0.992]
+  doubles_player_slot_1_hp_bar: [0.262, 0.935, 0.372, 0.970]
 
   player_moves_panel: [0.735, 0.450, 0.960, 0.925]
   player_move_slots:

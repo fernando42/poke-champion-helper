@@ -15,14 +15,19 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from poke_helper.assistant.damage_calc import calculate_damage, reverse_infer_offense
-from poke_helper.capture.adb_capture import capture_single_screenshot, list_adb_devices
+from poke_helper.capture.adb_capture import capture_single_screenshot, get_installed_game_version, list_adb_devices
 from poke_helper.capture.meta_sync import sync_pdetail_from_device
+from poke_helper.data.catalog_builder import build_structured_catalog, read_catalog_meta, save_catalog_game_version
 from poke_helper.pipeline import BattlePipeline
 from poke_helper.state.storage import export_session_markdown
 from poke_helper.vision.hp_bar import estimate_hp_percent
 from poke_helper.vision.roi import RoiProfile, crop_norm, save_roi_profile
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+class LanguageRequest(BaseModel):
+    lang: str = "zh-Hant"  # "zh-Hant" | "zh-Hans" | "en" | "ja" | "ko"
 
 
 class StartCaptureRequest(BaseModel):
@@ -106,13 +111,58 @@ def create_app(
         return snap
 
     @app.get("/api/catalog")
-    async def get_catalog() -> dict[str, Any]:
+    async def get_catalog(lang: str | None = None) -> dict[str, Any]:
+        use_lang = lang or pipeline.display_lang
         return {
-            "pokemon": [p.zh_hant for p in pipeline.db.pokemon],
-            "moves": [m.zh_hant for m in pipeline.db.moves],
-            "items": [i.zh_hant for i in pipeline.db.items],
-            "abilities": [a.zh_hant for a in pipeline.db.abilities],
+            "lang": use_lang,
+            "pokemon": [p.label(use_lang) for p in pipeline.db.pokemon],
+            "moves": [m.label(use_lang) for m in pipeline.db.moves],
+            "items": [i.label(use_lang) for i in pipeline.db.items],
+            "abilities": [a.label(use_lang) for a in pipeline.db.abilities],
         }
+
+    @app.post("/api/settings/language")
+    async def set_language_endpoint(req: LanguageRequest) -> dict[str, Any]:
+        return pipeline.set_language(req.lang)
+
+    @app.get("/api/catalog/health")
+    async def get_catalog_health(serial: str | None = None) -> dict[str, Any]:
+        meta = read_catalog_meta()
+        device_ver = get_installed_game_version(serial=serial)
+        recorded_ver = meta.get("game_version")
+        version_changed = bool(
+            device_ver
+            and (
+                not recorded_ver
+                or device_ver.get("version_name") != recorded_ver.get("version_name")
+                or device_ver.get("version_code") != recorded_ver.get("version_code")
+            )
+        )
+        return {
+            "catalog_meta": meta,
+            "device_game_version": device_ver,
+            "version_changed": version_changed,
+            "unmapped_ids": pipeline.meta.find_unmapped_ids(),
+        }
+
+    @app.post("/api/catalog/update")
+    async def update_catalog_endpoint(serial: str | None = None) -> dict[str, Any]:
+        device_ver = get_installed_game_version(serial=serial)
+        try:
+            counts = build_structured_catalog("data/catalog", game_version=device_ver)
+            reloaded = pipeline.reload_catalog()
+            return {"counts": counts, "reloaded": reloaded, "game_version": device_ver}
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
+
+    @app.post("/api/catalog/ack_version")
+    async def ack_game_version(serial: str | None = None) -> dict[str, Any]:
+        device_ver = get_installed_game_version(serial=serial)
+        if not device_ver:
+            raise HTTPException(status_code=400, detail="未檢測到已連接手機上的遊戲版本")
+        meta = save_catalog_game_version(device_ver)
+        pipeline.reload_catalog()
+        return {"catalog_meta": meta}
 
     @app.post("/api/capture/start")
     async def start_capture(req: StartCaptureRequest) -> dict[str, Any]:

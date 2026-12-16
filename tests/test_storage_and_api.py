@@ -69,4 +69,7 @@ def test_fastapi_endpoints(tmp_path: Path):
         assert md.status_code == 200 and "暴飛龍" in md.text
 
         roi = client.get("/api/roi").json()
-        assert roi["format"] == "singles"
+        assert roi["format"] in ("auto", "singles", "doubles")
+
+        health = client.get("/api/catalog/health").json()
+        assert "catalog_meta" in health and "unmapped_ids" in health

@@ -1,0 +1,69 @@
+# Pokémon Champions 專屬覆蓋補丁層（手動維護，更新 data/catalog 全量基礎庫時永不被覆蓋）
+# 支援五語種欄位：zh_hant（繁體中文）、zh_hans（简体中文）、en（English）、ja（日本語）、ko（한국어）
+
+pokemon:
+  - dex_id: 445
+    form_id: 2
+    zh_hant: 超級烈咬陸鯊Z
+    zh_hans: 超级烈咬陆鲨Z
+    en: Garchomp-Mega-Z
+    ja: メガガブリアスZ
+    ko: 메가한카리아스Z
+    types: ["龍", "地面"]
+    base_stats: {hp: 108, atk: 150, def: 105, spa: 130, spd: 95, spe: 112}
+  - dex_id: 768
+    form_id: 1
+    zh_hant: 超級具甲武者
+    zh_hans: 超级具甲武者
+    en: Golisopod-Mega
+    ja: メガグソクムシャ
+    ko: 메가갑주무사
+    types: ["蟲", "水"]
+    base_stats: {hp: 75, atk: 150, def: 165, spa: 70, spd: 115, spe: 55}
+
+moves: []
+
+items:
+  - {id: 2559, zh_hant: 皮可西進化石, zh_hans: 皮可西进化石, en: Clefablite, ja: ピクシーナイト, ko: 픽시나이트}
+  - {id: 2560, zh_hant: 大食花進化石, zh_hans: 大食花进化石, en: Victreebelite, ja: ウツボットナイト, ko: 우츠보트나이트}
+  - {id: 2561, zh_hant: 寶石海星進化石, zh_hans: 宝石海星进化石, en: Starmite, ja: スターミーナイト, ko: 아쿠스타나이트}
+  - {id: 2562, zh_hant: 快龍進化石, zh_hans: 快龙进化石, en: Dragoninite, ja: カイリューナイト, ko: 망나뇽나이트}
+  - {id: 2563, zh_hant: 大竺葵進化石, zh_hans: 大竺葵进化石, en: Meganiumite, ja: メガニウムナイト, ko: 메가니움나이트}
+  - {id: 2564, zh_hant: 大力鱷進化石, zh_hans: 大力鳄进化石, en: Feraligite, ja: オーダイルナイト, ko: 장크로다일나이트}
+  - {id: 2565, zh_hant: 盔甲鳥進化石, zh_hans: 盔甲鸟进化石, en: Skarmorite, ja: エアームドナイト, ko: 무장조나이트}
+  - {id: 2566, zh_hant: 雪妖女進化石, zh_hans: 雪妖女进化石, en: Froslassite, ja: ユキメノコナイト, ko: 눈여아나이트}
+  - {id: 2567, zh_hant: 席多藍恩進化石, zh_hans: 席多蓝恩进化石, en: Heatranite, ja: ヒードランナイト, ko: 히드런나이트}
+  - {id: 2569, zh_hant: 炎武王進化石, zh_hans: 炎武王进化石, en: Emboarite, ja: エンブオーナイト, ko: 염무왕나이트}
+  - {id: 2570, zh_hant: 龍頭地鼠進化石, zh_hans: 龙头地鼠进化石, en: Excadrite, ja: ドリュウズナイト, ko: 몰드류나이트}
+  - {id: 2571, zh_hant: 蜈蚣王進化石, zh_hans: 蜈蚣王进化石, en: Scolipite, ja: ペンドラーナイト, ko: 펜드라나이트}
+  - {id: 2572, zh_hant: 頭巾混混進化石, zh_hans: 头巾混混进化石, en: Scraftinite, ja: ズルズキンナイト, ko: 곤율거니나이트}
+  - {id: 2573, zh_hant: 麻麻鰻魚王進化石, zh_hans: 麻麻鳗鱼王进化石, en: Eelektrossite, ja: シビルドンナイト, ko: 저리더프나이트}
+  - {id: 2574, zh_hant: 水晶燈火靈進化石, zh_hans: 水晶灯火灵进化石, en: Chandelurite, ja: シャンデラナイト, ko: 샹델라나이트}
+  - {id: 2575, zh_hant: 布里卡隆進化石, zh_hans: 布里卡隆进化石, en: Chesnaughtite, ja: ブリガロンナイト, ko: 브리가론나이트}
+  - {id: 2576, zh_hant: 妖火紅狐進化石, zh_hans: 妖火红狐进化石, en: Delphoxite, ja: マフォクシーナイト, ko: 마폭시나이트}
+  - {id: 2577, zh_hant: 甲賀忍蛙進化石, zh_hans: 甲贺忍蛙进化石, en: Greninjite, ja: ゲッコウガナイト, ko: 개굴닌자나이트}
+  - {id: 2578, zh_hant: 火炎獅進化石, zh_hans: 火炎狮进化石, en: Pyroarite, ja: カエンジシナイト, ko: 화염레오나이트}
+  - {id: 2579, zh_hant: 花葉蒂進化石, zh_hans: 花叶蒂进化石, en: Floettite, ja: フラエッテナイト, ko: 플라엣테나이트}
+  - {id: 2580, zh_hant: 烏賊王進化石, zh_hans: 乌贼王进化石, en: Malamarite, ja: カラマネロナイト, ko: 칼라마네로나이트}
+  - {id: 2581, zh_hant: 龜足巨鎧進化石, zh_hans: 龟足巨铠进化石, en: Barbaracite, ja: ガメノデスナイト, ko: 거북손데스나이트}
+  - {id: 2582, zh_hant: 毒藻龍進化石, zh_hans: 毒藻龙进化石, en: Dragalgite, ja: ドラミドロナイト, ko: 드래캄나이트}
+  - {id: 2583, zh_hant: 摔角鷹人進化石, zh_hans: 摔角鹰人进化石, en: Hawluchanite, ja: ルチャブルナイト, ko: 루차불나이트}
+  - {id: 2585, zh_hant: 老翁龍進化石, zh_hans: 老翁龙进化石, en: Drampanite, ja: ジジーロンナイト, ko: 할비롱나이트}
+  - {id: 2587, zh_hant: 列陣兵進化石, zh_hans: 列阵兵进化石, en: Falinksite, ja: タイレーツナイト, ko: 대여르나이트}
+  - {id: 2635, zh_hant: 雷丘進化石X, zh_hans: 雷丘进化石X, en: Raichunite X, ja: ライチュウナイトX, ko: 라이츄나이트X}
+  - {id: 2636, zh_hant: 雷丘進化石Y, zh_hans: 雷丘进化石Y, en: Raichunite Y, ja: ライチュウナイトY, ko: 라이츄나이트Y}
+  - {id: 2637, zh_hant: 風鈴鈴進化石, zh_hans: 风铃铃进化石, en: Chimechite, ja: チリーンナイト, ko: 치렁나이트}
+  - {id: 2638, zh_hant: 阿勃梭魯進化石Z, zh_hans: 阿勃梭鲁进化石Z, en: Absolite Z, ja: アブソルナイトZ, ko: 앱솔나이트Z}
+  - {id: 2639, zh_hant: 姆克鷹進化石, zh_hans: 姆克鹰进化石, en: Staraptite, ja: ムクホークナイト, ko: 찌르호크나이트}
+  - {id: 2640, zh_hant: 烈咬陸鯊進化石Z, zh_hans: 烈咬陆鲨进化石Z, en: Garchompite Z, ja: ガブリアスナイトZ, ko: 한카리아스나이트Z}
+  - {id: 2641, zh_hant: 路卡利歐進化石Z, zh_hans: 路卡利欧进化石Z, en: Lucarionite Z, ja: ルカリオナイトZ, ko: 루카리오나이트Z}
+  - {id: 2642, zh_hant: 泥偶巨人進化石, zh_hans: 泥偶巨人进化石, en: Golurkite, ja: ゴルーグナイト, ko: 골루그나이트}
+  - {id: 2643, zh_hant: 超能妙喵進化石, zh_hans: 超能妙喵进化石, en: Meowsticite, ja: ニャオニクスナイト, ko: 냐오닉스나이트}
+  - {id: 2644, zh_hant: 好勝毛蟹進化石, zh_hans: 好胜毛蟹进化石, en: Crabominite, ja: ケケンカニナイト, ko: 모단단게나이트}
+  - {id: 2645, zh_hant: 具甲武者進化石, zh_hans: 具甲武者进化石, en: Golisopite, ja: グソクムシャナイト, ko: 갑주무사나이트}
+  - {id: 2647, zh_hant: 狠辣椒進化石, zh_hans: 狠辣椒进化石, en: Scovillainite, ja: スコヴィランナイト, ko: 스코빌런나이트}
+  - {id: 2648, zh_hant: 戟脊龍進化石, zh_hans: 戟脊龙进化石, en: Baxcalibrite, ja: セグレイブナイト, ko: 드닐레이브나이트}
+  - {id: 2649, zh_hant: 米立龍進化石, zh_hans: 米立龙进化石, en: Tatsugirinite, ja: シャリタツナイト, ko: 싸리용나이트}
+  - {id: 2650, zh_hant: 晶光花進化石, zh_hans: 晶光花进化石, en: Glimmoranite, ja: キラフロルナイト, ko: 킬라플로르나이트}
+
+abilities: []

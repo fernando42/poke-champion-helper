@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pokémon Champions Helper (單打輔助台)</title>
+  <title>Pokémon Champions Helper (單/雙打自動輔助台)</title>
   <style>
     :root {
       --bg: #0d111a;
@@ -95,11 +95,20 @@
 <body>
   <header>
     <div class="brand">
-      ⚡ Pokémon Champions 單打輔助台
+      ⚡ Pokémon Champions 單/雙打輔助台
+      <span id="formatPill" class="pill">模式: 單打</span>
       <span id="statusPill" class="pill">待機中</span>
       <span id="scenePill" class="pill">場景: unknown</span>
+      <span id="fieldPill" class="pill" style="display:none;"></span>
     </div>
     <div class="tabs">
+      <select id="langSelect" onchange="changeLanguage(this.value)" title="顯示與官方譯名語言">
+        <option value="zh-Hant">繁體中文</option>
+        <option value="zh-Hans">简体中文</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+      </select>
       <button class="active-tab" onclick="switchTab('live', this)">即時對戰輔助</button>
       <button onclick="switchTab('calc', this)">傷害 / 逆推計算</button>
       <button onclick="switchTab('roi', this)">ROI 視覺標定</button>
@@ -118,7 +127,9 @@
           <button onclick="resetSession()">↻ 開啟新對局</button>
           <button onclick="syncMeta()">📊 同步手機 pdetail 賽季數據</button>
           <span id="metaBadge" class="pill">賽季數據: 0 條</span>
+          <span id="verBadge" class="pill">遊戲版本: 檢測中…</span>
         </div>
+        <div id="versionAlert" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(251,191,36,.15);border:1px solid var(--warn);font-size:13px;"></div>
         <div class="metrics-bar" id="metricsBar">
           <span>已處理幀: 0</span>
           <span>OCR 觸發: 0</span>
@@ -244,14 +255,63 @@
       if (name === 'roi') loadRoiConfig();
     }
 
-    async function loadCatalog() {
-      const res = await fetch('/api/catalog').then(r => r.json());
+    async function loadCatalog(lang) {
+      const url = lang ? `/api/catalog?lang=${encodeURIComponent(lang)}` : '/api/catalog';
+      const res = await fetch(url).then(r => r.json());
       const fill = (id, arr) => {
         document.getElementById(id).innerHTML = arr.map(x => `<option value="${x}"></option>`).join('');
       };
       fill('pokeList', res.pokemon);
       fill('moveList', res.moves);
       fill('itemList', res.items);
+      if (res.lang) document.getElementById('langSelect').value = res.lang;
+      checkCatalogHealth();
+    }
+
+    async function changeLanguage(lang) {
+      const snap = await fetch('/api/settings/language', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({lang})
+      }).then(r => r.json());
+      renderSnapshot(snap);
+      loadCatalog(lang);
+    }
+
+    async function checkCatalogHealth() {
+      try {
+        const h = await fetch('/api/catalog/health').then(r => r.json());
+        const dv = h.device_game_version;
+        const rv = (h.catalog_meta || {}).game_version;
+        const badge = document.getElementById('verBadge');
+        badge.textContent = dv ? `遊戲 v${dv.version_name} (${dv.version_code})` : (rv ? `基準 v${rv.version_name}` : '未連手機');
+        const unmappedItems = (h.unmapped_ids && h.unmapped_ids.items) ? h.unmapped_ids.items : [];
+        const alertBox = document.getElementById('versionAlert');
+        if (h.version_changed) {
+          alertBox.style.display = 'block';
+          alertBox.innerHTML = `⚠️ 檢測到手機遊戲版本變更：<b>${rv ? 'v'+rv.version_name : '未記錄'} → v${dv.version_name} (${dv.version_code})</b>。` +
+            ` 建議點擊 <button onclick="updateCatalogNow()">🔄 更新基礎庫</button> 或核對 <code>configs/catalog_overrides.yaml</code> 後點擊 <button onclick="ackVersionNow()">✓ 標記已校對</button>`;
+        } else if (unmappedItems.length > 0) {
+          const topStr = unmappedItems.slice(0, 4).map(x => `#${x.id}(${x.top_pokemon} ${x.usage_pct}%)`).join('、');
+          alertBox.style.display = 'block';
+          alertBox.innerHTML = `ℹ️ 當前賽季 pdetail 發現 ${unmappedItems.length} 個未映射新道具 ID（多為專屬進化石）：${topStr}，可按需補入 <code>configs/catalog_overrides.yaml</code>。`;
+        } else {
+          alertBox.style.display = 'none';
+        }
+      } catch (_) {}
+    }
+
+    async function updateCatalogNow() {
+      const btnMsg = document.getElementById('versionAlert');
+      btnMsg.textContent = '⏳ 正在從公開 PokeAPI 拉取全量基礎庫並熱重載（約 15-20 秒）…';
+      const r = await fetch('/api/catalog/update', {method: 'POST'});
+      const data = await r.json();
+      alert(r.ok ? `基礎庫更新完成：${JSON.stringify(data.counts)}` : `更新失敗：${data.detail}`);
+      loadCatalog();
+    }
+
+    async function ackVersionNow() {
+      const r = await fetch('/api/catalog/ack_version', {method: 'POST'});
+      if (r.ok) checkCatalogHealth();
     }
 
     function renderSnapshot(snap) {
@@ -259,8 +319,19 @@
       const pill = document.getElementById('statusPill');
       pill.textContent = snap.running ? `運行中: ${snap.mode}` : '待機中';
       pill.className = snap.running ? 'pill live' : 'pill';
+      const fmt = snap.session.format === 'doubles' ? '雙打 4v4' : '單打 3v3';
+      document.getElementById('formatPill').textContent = `模式: ${fmt}`;
       document.getElementById('scenePill').textContent = `場景: ${snap.scene}`;
-      document.getElementById('metaBadge').textContent = `賽季數據: ${snap.meta_entries} 形態`;
+      const f = snap.session.field || {};
+      const fTags = [];
+      if (f.weather) fTags.push(`${f.weather}${f.weather_turns ? ' ' + f.weather_turns : ''}`);
+      if (f.terrain) fTags.push(`${f.terrain}${f.terrain_turns ? ' ' + f.terrain_turns : ''}`);
+      if (f.trick_room) fTags.push('戲法空間');
+      const fPill = document.getElementById('fieldPill');
+      if (fTags.length) { fPill.style.display = 'inline-block'; fPill.textContent = '場地: ' + fTags.join(' / '); }
+      else { fPill.style.display = 'none'; }
+      const fc = (snap.advice && snap.advice.meta_format_counts) ? snap.advice.meta_format_counts : {};
+      document.getElementById('metaBadge').textContent = `賽季數據: 單打 ${fc.singles ?? 0} / 雙打 ${fc.doubles ?? 0}`;
       document.getElementById('turnBadge').textContent = `回合 ${snap.session.turn}`;
 
       const m = snap.metrics || {};
@@ -273,37 +344,36 @@
         ${snap.last_error ? `<span style="color:var(--opp)">錯誤: ${snap.last_error}</span>` : ''}
       `;
 
-      // Speed & Weaknesses
+      // Speed Board (supports both 1v1 Singles and 2v2 Doubles sorted by speed)
       const adv = snap.advice || {};
+      const board = adv.speed_board || [];
       const sp = adv.speed_comparison;
-      if (sp) {
+      const proofs = adv.speed_proofs || [];
+      if (board.length) {
         document.getElementById('speedBox').innerHTML = `
-          <div style="color:var(--warn);font-weight:600;margin-bottom:6px;">${sp.verdict}</div>
+          ${adv.selecting_pokemon ? `<div style="margin-bottom:6px;font-size:12px;">當前選招精靈：<span class="pill player">⚡ ${adv.selecting_pokemon}</span> <span class="pill">${adv.phase === 'executing' ? '回合執行中' : '選招階段(修改不記髒日誌)'}</span></div>` : ''}
+          ${sp ? `<div style="color:var(--warn);font-weight:600;margin-bottom:6px;">${sp.verdict}</div>` : ''}
           <table class="meta-table">
-            <tr><th>方</th><th>種族</th><th>無速</th><th>滿速</th><th>極速</th><th>圍巾極速</th></tr>
-            <tr>
-              <td><span class="pill player">${sp.player.name}</span></td>
-              <td>${sp.player.base_speed}</td><td>${sp.player.uninvested}</td>
-              <td>${sp.player.max_neutral}</td><td><b>${sp.player.max_positive}</b></td><td>${sp.player.max_scarf}</td>
-            </tr>
-            <tr>
-              <td><span class="pill opp">${sp.opponent.name}</span></td>
-              <td>${sp.opponent.base_speed}</td><td>${sp.opponent.uninvested}</td>
-              <td>${sp.opponent.max_neutral}</td><td><b>${sp.opponent.max_positive}</b></td><td>${sp.opponent.max_scarf}</td>
-            </tr>
-          </table>`;
+            <tr><th>場上寶可夢</th><th>種族</th><th>無速</th><th>滿速</th><th>極速</th><th>圍巾極速</th></tr>
+            ${board.map(row => `<tr>
+              <td><span class="pill ${row.side === 'player' ? 'player' : 'opp'}">${row.name}</span></td>
+              <td>${row.base_speed}</td><td>${row.uninvested}</td>
+              <td>${row.max_neutral}</td><td><b>${row.max_positive}</b></td><td>${row.max_scarf}</td>
+            </tr>`).join('')}
+          </table>
+          ${proofs.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:7px;background:rgba(255,93,122,.12);border:1px solid rgba(255,93,122,.35);font-size:12px;"><b>實戰出手順序實證</b>：${proofs.map(p => `<div>• ${p.note}</div>`).join('')}</div>` : ''}`;
       } else {
         document.getElementById('speedBox').textContent = '等待識別雙方上場寶可夢…';
       }
 
-      if (adv.opponent_weaknesses) {
-        const w = adv.opponent_weaknesses;
-        document.getElementById('weaknessBox').innerHTML = `
-          <div>對手弱點：
-            ${w['4x'].map(t => `<span class="pill opp">4x ${t}</span>`).join(' ')}
-            ${w['2x'].map(t => `<span class="pill" style="border-color:var(--warn);color:var(--warn);">2x ${t}</span>`).join(' ')}
-            ${w['0x'].map(t => `<span class="pill">0x ${t}</span>`).join(' ')}
-          </div>`;
+      const weakList = adv.opponent_weaknesses_list || [];
+      if (weakList.length) {
+        document.getElementById('weaknessBox').innerHTML = weakList.map(item => `
+          <div style="margin-bottom:4px;"><b>${item.name}</b> 弱點：
+            ${item.weaknesses['4x'].map(t => `<span class="pill opp">4x ${t}</span>`).join(' ')}
+            ${item.weaknesses['2x'].map(t => `<span class="pill" style="border-color:var(--warn);color:var(--warn);">2x ${t}</span>`).join(' ')}
+            ${item.weaknesses['0x'].map(t => `<span class="pill">0x ${t}</span>`).join(' ')}
+          </div>`).join('');
       } else {
         document.getElementById('weaknessBox').innerHTML = '';
       }
@@ -341,30 +411,36 @@
         </div>
       `).join('') : '<div style="color:var(--muted);font-size:13px;">等待選隊或上場畫面…</div>';
 
-      // Quick Damage estimates
+      // Quick Damage estimates (grouped with target name for Doubles)
       const dmgs = adv.damage_estimates || [];
       document.getElementById('damageList').innerHTML = dmgs.length ? `
         <table class="meta-table">
-          <tr><th>我方招式</th><th>預估傷害%</th><th>擊倒判定</th></tr>
-          ${dmgs.map(d => `<tr><td>${d.move_name}</td><td>${d.min_pct}% - ${d.max_pct}%</td><td>${d.ko_summary}</td></tr>`).join('')}
+          <tr><th>目標</th><th>我方招式</th><th>預估傷害%</th><th>擊倒判定</th></tr>
+          ${dmgs.map(d => `<tr><td>${d.target_name || '對手'}</td><td>${d.move_name}</td><td>${d.min_pct}% - ${d.max_pct}%</td><td>${d.ko_summary}</td></tr>`).join('')}
         </table>` : '';
 
-      // Season Meta (pdetail)
-      const meta = adv.opponent_meta;
-      if (meta) {
-        document.getElementById('metaBox').innerHTML = `
-          <div style="margin-bottom:8px;"><b>最可能未暴露招式 (Top 5)</b>：
-            ${meta.predicted_unrevealed_moves.map(m => `<span class="pill opp">${m.name} ${m.usage_pct}%</span>`).join(' ')}
+      // Season Meta (pdetail - supports 1 card in Singles, 2 cards in Doubles)
+      const metas = adv.opponent_metas || (adv.opponent_meta ? [adv.opponent_meta] : []);
+      if (metas.length) {
+        document.getElementById('metaBox').innerHTML = metas.map(meta => `
+          <div style="border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+            <div style="margin-bottom:6px;">
+              <span class="pill opp">${meta.pokemon_name || meta.dex_key}</span>
+              <span class="pill">${meta.format === 'doubles' ? '雙打排位數據' : '單打排位數據'}</span>
+            </div>
+            <div style="margin-bottom:8px;"><b>最可能未暴露招式 (Top 5)</b>：
+              ${meta.predicted_unrevealed_moves.map(m => `<span class="pill opp">${m.name} ${m.usage_pct}%</span>`).join(' ')}
+            </div>
+            <table class="meta-table">
+              <tr><th>常見招式</th><th>攜帶率</th></tr>
+              ${meta.top_moves.slice(0, 8).map(m => `<tr class="${m.revealed ? 'revealed' : ''}"><td>${m.name}${m.revealed ? ' (已暴露)' : ''}</td><td>${m.usage_pct}%</td></tr>`).join('')}
+            </table>
+            <div style="margin-top:8px;"><b>常見道具</b>：${meta.top_items.map(i => `<span class="pill">${i.name} ${i.usage_pct}%</span>`).join(' ')}</div>
+            <div style="margin-top:5px;"><b>常見特性</b>：${meta.top_abilities.map(a => `<span class="pill">${a.name} ${a.usage_pct}%</span>`).join(' ')}</div>
+            <div style="margin-top:5px;"><b>常見性格</b>：${meta.top_natures.map(n => `<span class="pill">${n.name} ${n.usage_pct}%</span>`).join(' ')}</div>
+            <div style="margin-top:5px;"><b>主流能力分配</b>：${meta.top_spreads.map(s => `<span class="pill">${s.label} (${s.usage_pct}%)</span>`).join(' ')}</div>
           </div>
-          <table class="meta-table">
-            <tr><th>常見招式</th><th>攜帶率</th></tr>
-            ${meta.top_moves.map(m => `<tr class="${m.revealed ? 'revealed' : ''}"><td>${m.name}${m.revealed ? ' (已暴露)' : ''}</td><td>${m.usage_pct}%</td></tr>`).join('')}
-          </table>
-          <div style="margin-top:10px;"><b>常見道具</b>：${meta.top_items.map(i => `<span class="pill">${i.name} ${i.usage_pct}%</span>`).join(' ')}</div>
-          <div style="margin-top:6px;"><b>常見特性</b>：${meta.top_abilities.map(a => `<span class="pill">${a.name} ${a.usage_pct}%</span>`).join(' ')}</div>
-          <div style="margin-top:6px;"><b>常見性格</b>：${meta.top_natures.map(n => `<span class="pill">${n.name} ${n.usage_pct}%</span>`).join(' ')}</div>
-          <div style="margin-top:6px;"><b>主流能力分配</b>：${meta.top_spreads.map(s => `<span class="pill">${s.label} (${s.usage_pct}%)</span>`).join(' ')}</div>
-        `;
+        `).join('');
       } else {
         document.getElementById('metaBox').innerHTML = '<div style="color:var(--muted);">尚無對應賽季數據（可點擊上方「同步手機 pdetail 賽季數據」導入）。</div>';
       }

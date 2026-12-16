@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -11,12 +12,14 @@ from poke_helper.assistant.meta_stats import MetaStatsStore
 from poke_helper.assistant.pokedex_data import PokedexDB, get_pokedex_db
 from poke_helper.capture.adb_capture import AdbStreamCapture
 from poke_helper.capture.base import FrameSource
+from poke_helper.capture.meta_sync import sync_pdetail_from_device
 from poke_helper.capture.replay_capture import ReplayCapture
 from poke_helper.capture.window_capture import WindowCapture
 from poke_helper.state.battle_tracker import BattleTracker
 from poke_helper.state.storage import BattleStorage
 from poke_helper.vision.frame_parser import FrameParser
 from poke_helper.vision.roi import RoiProfile, default_roi_profile_path, load_roi_profile
+from poke_helper.vision.scene_classifier import SceneType
 
 
 class BattlePipeline:
@@ -44,6 +47,10 @@ class BattlePipeline:
         self._mode = "idle"
         self._last_scene = "unknown"
         self._last_error: str | None = None
+        self._adb_serial: str | None = None
+        self._last_meta_sync_ts: float = 0.0
+        self._meta_sync_busy: bool = False
+        self.display_lang: str = "zh-Hant"
         self._listeners: list[Callable[[dict[str, Any]], None]] = []
 
     def add_listener(self, cb: Callable[[dict[str, Any]], None]) -> None:
@@ -61,15 +68,23 @@ class BattlePipeline:
             except Exception:
                 pass
 
+    def set_language(self, lang: str) -> dict[str, Any]:
+        if lang in ("zh-Hant", "zh-Hans", "en", "ja", "ko"):
+            with self._lock:
+                self.display_lang = lang
+            self._notify()
+        return self.snapshot()
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
                 "running": self._running,
                 "mode": self._mode,
                 "scene": self._last_scene,
+                "lang": self.display_lang,
                 "last_error": self._last_error,
                 "session": self.tracker.session.model_dump(),
-                "advice": self.advisor.build_advice(self.tracker.session),
+                "advice": self.advisor.build_advice(self.tracker.session, lang=self.display_lang),
                 "metrics": self.parser.metrics.to_dict(),
                 "meta_files": self.meta.loaded_files,
                 "meta_entries": self.meta.entry_count,
@@ -86,6 +101,25 @@ class BattlePipeline:
         self._notify()
         return self.snapshot()
 
+    def reload_catalog(self) -> dict[str, int]:
+        """Hot-reload PokedexDB (data/catalog + catalog_overrides.yaml) and MetaStatsStore in memory."""
+        with self._lock:
+            new_db = PokedexDB()
+            self.db = new_db
+            self.parser.db = new_db
+            self.tracker.db = new_db
+            self.meta.db = new_db
+            self.advisor.db = new_db
+            self.meta.reload()
+            counts = {
+                "pokemon": len(new_db.pokemon),
+                "moves": len(new_db.moves),
+                "abilities": len(new_db.abilities),
+                "items": len(new_db.items),
+            }
+        self._notify()
+        return counts
+
     def reload_profile(self, profile: RoiProfile) -> None:
         with self._lock:
             self.profile = profile
@@ -99,9 +133,31 @@ class BattlePipeline:
         enable_live_subtitle_ocr: bool = True,
     ) -> None:
         self.stop()
+        self._adb_serial = serial
         self.parser.enable_live_subtitle_ocr = enable_live_subtitle_ocr
         src = AdbStreamCapture(serial=serial, size=size, target_fps=fps)
         self._start_source(src, mode=f"adb:{serial or 'auto'} ({size} @ {fps}fps)")
+
+    def _try_auto_sync_meta_async(self, min_interval_s: float = 15.0) -> None:
+        """Silently pull newly cached pdetail-*.json periodically during ADB capture."""
+        now = time.monotonic()
+        if self._meta_sync_busy or (now - self._last_meta_sync_ts) < min_interval_s:
+            return
+        self._meta_sync_busy = True
+        self._last_meta_sync_ts = now
+
+        def _worker() -> None:
+            try:
+                synced = sync_pdetail_from_device(self.meta.cache_dir, serial=self._adb_serial)
+                if synced:
+                    self.meta.reload()
+                    self._notify()
+            except Exception:
+                pass
+            finally:
+                self._meta_sync_busy = False
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def start_window(self, monitor_index: int = 1, fps: float = 2.0) -> None:
         self.stop()
@@ -146,7 +202,10 @@ class BattlePipeline:
                     with self._lock:
                         self._last_scene = obs.scene.value
                         new_events = self.tracker.ingest(obs)
+                        is_adb = self._mode.startswith("adb:")
                         should_broadcast = bool(new_events) or obs.ocr_triggered or (frame.frame_index % 4 == 0)
+                    if is_adb:
+                        self._try_auto_sync_meta_async()
                     if should_broadcast:
                         self._notify()
         except Exception as exc:

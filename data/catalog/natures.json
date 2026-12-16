@@ -1,0 +1,252 @@
+[
+  {
+    "id": 0,
+    "zh_hant": "勤奮",
+    "zh_hans": "勤奋",
+    "en": "Hardy",
+    "ja": "がんばりや",
+    "ko": "노력",
+    "plus": null,
+    "minus": null
+  },
+  {
+    "id": 1,
+    "zh_hant": "怕寂寞",
+    "zh_hans": "怕寂寞",
+    "en": "Lonely",
+    "ja": "さみしがり",
+    "ko": "외로움",
+    "plus": "atk",
+    "minus": "def"
+  },
+  {
+    "id": 2,
+    "zh_hant": "勇敢",
+    "zh_hans": "勇敢",
+    "en": "Brave",
+    "ja": "ゆうかん",
+    "ko": "용감",
+    "plus": "atk",
+    "minus": "spe"
+  },
+  {
+    "id": 3,
+    "zh_hant": "固執",
+    "zh_hans": "固执",
+    "en": "Adamant",
+    "ja": "いじっぱり",
+    "ko": "고집",
+    "plus": "atk",
+    "minus": "spa"
+  },
+  {
+    "id": 4,
+    "zh_hant": "頑皮",
+    "zh_hans": "顽皮",
+    "en": "Naughty",
+    "ja": "やんちゃ",
+    "ko": "개구쟁이",
+    "plus": "atk",
+    "minus": "spd"
+  },
+  {
+    "id": 5,
+    "zh_hant": "大膽",
+    "zh_hans": "大胆",
+    "en": "Bold",
+    "ja": "ずぶとい",
+    "ko": "대담",
+    "plus": "def",
+    "minus": "atk"
+  },
+  {
+    "id": 6,
+    "zh_hant": "坦率",
+    "zh_hans": "坦率",
+    "en": "Docile",
+    "ja": "すなお",
+    "ko": "온순",
+    "plus": null,
+    "minus": null
+  },
+  {
+    "id": 7,
+    "zh_hant": "悠閒",
+    "zh_hans": "悠闲",
+    "en": "Relaxed",
+    "ja": "のんき",
+    "ko": "무사태평",
+    "plus": "def",
+    "minus": "spe"
+  },
+  {
+    "id": 8,
+    "zh_hant": "淘氣",
+    "zh_hans": "淘气",
+    "en": "Impish",
+    "ja": "わんぱく",
+    "ko": "장난꾸러기",
+    "plus": "def",
+    "minus": "spa"
+  },
+  {
+    "id": 9,
+    "zh_hant": "樂天",
+    "zh_hans": "乐天",
+    "en": "Lax",
+    "ja": "のうてんき",
+    "ko": "촐랑",
+    "plus": "def",
+    "minus": "spd"
+  },
+  {
+    "id": 10,
+    "zh_hant": "膽小",
+    "zh_hans": "胆小",
+    "en": "Timid",
+    "ja": "おくびょう",
+    "ko": "겁쟁이",
+    "plus": "spe",
+    "minus": "atk"
+  },
+  {
+    "id": 11,
+    "zh_hant": "急躁",
+    "zh_hans": "急躁",
+    "en": "Hasty",
+    "ja": "せっかち",
+    "ko": "성급",
+    "plus": "spe",
+    "minus": "def"
+  },
+  {
+    "id": 12,
+    "zh_hant": "認真",
+    "zh_hans": "认真",
+    "en": "Serious",
+    "ja": "まじめ",
+    "ko": "성실",
+    "plus": null,
+    "minus": null
+  },
+  {
+    "id": 13,
+    "zh_hant": "爽朗",
+    "zh_hans": "爽朗",
+    "en": "Jolly",
+    "ja": "ようき",
+    "ko": "명랑",
+    "plus": "spe",
+    "minus": "spa"
+  },
+  {
+    "id": 14,
+    "zh_hant": "天真",
+    "zh_hans": "天真",
+    "en": "Naive",
+    "ja": "むじゃき",
+    "ko": "천진난만",
+    "plus": "spe",
+    "minus": "spd"
+  },
+  {
+    "id": 15,
+    "zh_hant": "內斂",
+    "zh_hans": "内敛",
+    "en": "Modest",
+    "ja": "ひかえめ",
+    "ko": "조심",
+    "plus": "spa",
+    "minus": "atk"
+  },
+  {
+    "id": 16,
+    "zh_hant": "慢吞吞",
+    "zh_hans": "慢吞吞",
+    "en": "Mild",
+    "ja": "おっとり",
+    "ko": "의젓",
+    "plus": "spa",
+    "minus": "def"
+  },
+  {
+    "id": 17,
+    "zh_hant": "冷靜",
+    "zh_hans": "冷静",
+    "en": "Quiet",
+    "ja": "れいせい",
+    "ko": "냉정",
+    "plus": "spa",
+    "minus": "spe"
+  },
+  {
+    "id": 18,
+    "zh_hant": "害羞",
+    "zh_hans": "害羞",
+    "en": "Bashful",
+    "ja": "てれや",
+    "ko": "수줍음",
+    "plus": null,
+    "minus": null
+  },
+  {
+    "id": 19,
+    "zh_hant": "馬虎",
+    "zh_hans": "马虎",
+    "en": "Rash",
+    "ja": "うっかりや",
+    "ko": "덜렁",
+    "plus": "spa",
+    "minus": "spd"
+  },
+  {
+    "id": 20,
+    "zh_hant": "溫和",
+    "zh_hans": "温和",
+    "en": "Calm",
+    "ja": "おだやか",
+    "ko": "차분",
+    "plus": "spd",
+    "minus": "atk"
+  },
+  {
+    "id": 21,
+    "zh_hant": "溫順",
+    "zh_hans": "温顺",
+    "en": "Gentle",
+    "ja": "おとなしい",
+    "ko": "얌전",
+    "plus": "spd",
+    "minus": "def"
+  },
+  {
+    "id": 22,
+    "zh_hant": "自大",
+    "zh_hans": "自大",
+    "en": "Sassy",
+    "ja": "なまいき",
+    "ko": "건방",
+    "plus": "spd",
+    "minus": "spe"
+  },
+  {
+    "id": 23,
+    "zh_hant": "慎重",
+    "zh_hans": "慎重",
+    "en": "Careful",
+    "ja": "しんちょう",
+    "ko": "신중",
+    "plus": "spd",
+    "minus": "spa"
+  },
+  {
+    "id": 24,
+    "zh_hant": "浮躁",
+    "zh_hans": "浮躁",
+    "en": "Quirky",
+    "ja": "きまぐれ",
+    "ko": "변덕",
+    "plus": null,
+    "minus": null
+  }
+]

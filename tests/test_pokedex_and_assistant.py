@@ -36,6 +36,10 @@ def test_ocr_fuzzy_matching_real_glitches():
         ("力量石", "力量寶石"),
         ("硬撑", "硬撐"),
         ("擎掌奇装", "擊掌奇襲"),
+        ("撃掌奇", "擊掌奇襲"),
+        ("迎頭一撃", "迎頭一擊"),
+        ("波導彈", "波導彈"),
+        ("突襲", "突襲"),
         ("閃焰高歌", "閃焰高歌"),
         ("月亮之力！", "月亮之力"),
     ]
@@ -107,7 +111,7 @@ def test_meta_stats_store_filters_revealed_moves(tmp_path: Path):
     sample = {
         "li": {
             "730_0": {
-                "waza": [["585", "95.2"], ["600", "88.0"], ["453", "62.1"]],
+                "waza": [["585", "95.2"], ["664", "88.0"], ["453", "62.1"]],
                 "item": [["640", "45.0"], ["234", "20.0"]],
                 "toku": [["204", "82.0"], ["67", "18.0"]],
                 "seim": [["15", "70.0"]],
@@ -125,3 +129,39 @@ def test_meta_stats_store_filters_revealed_moves(tmp_path: Path):
     assert "月亮之力" not in unrevealed_names
     assert "泡影的詠歎調" in unrevealed_names
     assert meta["top_spreads"][0]["label"] == "HP20 / 特攻20 / 特防2"
+
+
+def test_five_language_official_names_and_parsing():
+    from poke_helper.state.battle_tracker import BattleTracker
+    from poke_helper.vision.frame_parser import FrameObservation
+    from poke_helper.vision.scene_classifier import SceneType
+
+    db = PokedexDB()
+    # Verify official 5-language names for Garchomp (#445) & Moonblast (#585)
+    garchomp = db.pokemon_by_key["445_0"]
+    assert garchomp.label("zh-Hant") == "烈咬陸鯊"
+    assert garchomp.label("zh-Hans") == "烈咬陆鲨"
+    assert garchomp.label("en") == "Garchomp"
+    assert garchomp.label("ja") == "ガブリアス"
+    assert garchomp.label("ko") == "한카리아스"
+
+    # Fuzzy match works across all 5 languages (including Japanese, Korean, English)
+    for query in ("Garchomp", "ガブリアス", "한카리아스", "烈咬陆鲨", "烈咬陸鯊"):
+        p, _ = db.match_pokemon(query)
+        assert p is not None and p.dex_id == 445
+
+    # Verify newly added Mega Stone override (#2563 Meganiumite) in 5 languages
+    mega_stone = db.item_by_id.get(2563)
+    assert mega_stone is not None
+    assert mega_stone.label("zh-Hant") == "大竺葵進化石"
+    assert mega_stone.label("en") == "Meganiumite"
+    assert mega_stone.label("ja") == "メガニウムナイト"
+    assert mega_stone.label("ko") == "메가니움나이트"
+
+    # Verify English & Japanese battle subtitle parsing
+    tracker = BattleTracker(db=db)
+    tracker.ingest(FrameObservation(1.0, 1, SceneType.BATTLE_ACTION, subtitle_text="The opposing Primarina used Moonblast!"))
+    tracker.ingest(FrameObservation(2.0, 2, SceneType.BATTLE_ACTION, subtitle_text="相手のガブリアスの じしん！"))
+    assert "西獅海壬" in tracker.session.opponent_team
+    assert "烈咬陸鯊" in tracker.session.opponent_team
+

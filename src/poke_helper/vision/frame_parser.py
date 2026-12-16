@@ -25,12 +25,27 @@ class MoveSlotObservation:
 
 
 @dataclass
+class ActiveSlotObservation:
+    """One active Pokémon HUD card (slot 0 or slot 1 in Doubles, slot 0 in Singles)."""
+
+    slot_index: int
+    name: str | None = None
+    hp_current: int | None = None
+    hp_max: int | None = None
+    hp_pct: float | None = None
+    hp_is_exact: bool = False
+    is_selecting_command: bool = False
+
+
+@dataclass
 class FrameObservation:
     """Structured information extracted from one video frame."""
 
     timestamp_s: float
     frame_index: int
     scene: SceneType
+    detected_format: str | None = None  # "singles" | "doubles"
+    field_banner_text: str | None = None
     player_team_preview: list[tuple[str, str]] = field(default_factory=list)  # (pokemon, item)
     player_active_name: str | None = None
     player_hp_current: int | None = None
@@ -38,6 +53,9 @@ class FrameObservation:
     player_hp_pct: float | None = None
     opponent_active_name: str | None = None
     opponent_hp_pct: float | None = None
+    opponent_hp_is_exact: bool = False
+    player_active_slots: list[ActiveSlotObservation] = field(default_factory=list)
+    opponent_active_slots: list[ActiveSlotObservation] = field(default_factory=list)
     player_moves: list[MoveSlotObservation] = field(default_factory=list)
     subtitle_text: str | None = None
     history_turn: int | None = None
@@ -108,6 +126,32 @@ def _mad(a: np.ndarray | None, b: np.ndarray) -> float:
     return float(np.mean(np.abs(a.astype(np.float32) - b.astype(np.float32))))
 
 
+def _has_lime_glow(card_bgr: np.ndarray) -> bool:
+    """Detect the bright yellow-green glowing border around the active player slot selecting a move."""
+    if card_bgr is None or card_bgr.size == 0:
+        return False
+    hsv = cv2.cvtColor(card_bgr, cv2.COLOR_BGR2HSV)
+    # Inspect outer top/left rim where the glow border sits
+    h, w = hsv.shape[:2]
+    top_rim = hsv[: max(4, int(h * 0.14)), :]
+    lime = cv2.inRange(top_rim, (24, 120, 160), (55, 255, 255))
+    return float((lime > 0).mean()) > 0.15
+
+
+def _detect_doubles_hud(frame_bgr: np.ndarray, profile: RoiProfile) -> bool:
+    """Fast (< 0.2ms) pure-pixel check whether 2nd Doubles HUD cards exist on screen."""
+    if "doubles_opponent_slot_0" not in profile.rois or "doubles_player_slot_1" not in profile.rois:
+        return False
+    opp0_top = crop_norm(frame_bgr, (0.655, 0.025, 0.765, 0.072))
+    ob, og, or_ = opp0_top.reshape(-1, 3).mean(axis=0)
+    pl1_top = crop_norm(frame_bgr, (0.245, 0.878, 0.355, 0.922))
+    pb, pg, pr = pl1_top.reshape(-1, 3).mean(axis=0)
+    # Opponent slot 0 has bright magenta-red top bar; player slot 1 has rich blue-purple top bar
+    has_opp0 = (or_ > og + 25) and (or_ > 110)
+    has_pl1 = (pb > pr + 20) and (pb > 115)
+    return bool(has_opp0 or has_pl1)
+
+
 class FrameParser:
     """Low-load, diff-gated frame parser for Pokémon Champions Singles."""
 
@@ -159,6 +203,17 @@ class FrameParser:
 
         elif scene == SceneType.TEAM_PREVIEW:
             if not self._team_preview_done:
+                # Detect Singles vs Doubles from prompt ("請選出3隻" vs "請選出4隻") & header ("單打對戰" vs "雙打對戰")
+                prompt_lines, ms_p = self.ocr.read_lines(
+                    crop_norm(frame_bgr, self.profile.get_box("team_preview_prompt")), upscale_if_narrow=220
+                )
+                ocr_ms += ms_p
+                prompt_joined = " ".join(ln.text for ln in prompt_lines)
+                if "4" in prompt_joined:
+                    obs.detected_format = "doubles"
+                elif "3" in prompt_joined:
+                    obs.detected_format = "singles"
+
                 team: list[tuple[str, str]] = []
                 for slot_box in self.profile.get_box_list("team_preview_player_slots"):
                     crop = crop_norm(frame_bgr, slot_box)
@@ -178,52 +233,130 @@ class FrameParser:
                     self._team_preview_done = True
 
         elif scene == SceneType.COMMAND_SELECT:
-            # Always compute ultra-cheap pure-pixel HP bar percentages (< 0.2 ms)
-            obs.opponent_hp_pct = estimate_hp_percent(crop_norm(frame_bgr, self.profile.get_box("opponent_hp_bar")))
-            obs.player_hp_pct = estimate_hp_percent(crop_norm(frame_bgr, self.profile.get_box("player_hp_bar")))
+            is_doubles = _detect_doubles_hud(frame_bgr, self.profile)
+            obs.detected_format = "doubles" if is_doubles else "singles"
 
-            # Diff-gate HUD + move panel OCR so sitting in command select triggers OCR only once!
-            opp_card = crop_norm(frame_bgr, self.profile.get_box("opponent_hud_card"))
-            pl_card = crop_norm(frame_bgr, self.profile.get_box("player_hud_card"))
-            cmd_sig = np.concatenate(
+            opp_boxes = (
                 [
-                    cv2.resize(opp_card, (64, 24)).ravel(),
-                    cv2.resize(pl_card, (64, 24)).ravel(),
+                    (0, self.profile.get_box("doubles_opponent_slot_0"), self.profile.get_box("doubles_opponent_slot_0_hp_bar")),
+                    (1, self.profile.get_box("doubles_opponent_slot_1"), self.profile.get_box("doubles_opponent_slot_1_hp_bar")),
                 ]
+                if is_doubles
+                else [(0, self.profile.get_box("opponent_hud_card"), self.profile.get_box("opponent_hp_bar"))]
             )
+            pl_boxes = (
+                [
+                    (0, self.profile.get_box("doubles_player_slot_0"), self.profile.get_box("doubles_player_slot_0_hp_bar")),
+                    (1, self.profile.get_box("doubles_player_slot_1"), self.profile.get_box("doubles_player_slot_1_hp_bar")),
+                ]
+                if is_doubles
+                else [(0, self.profile.get_box("player_hud_card"), self.profile.get_box("player_hp_bar"))]
+            )
+
+            # Build diff signature covering all active HUD cards + moves panel
+            sig_parts = [cv2.resize(crop_norm(frame_bgr, b), (48, 24)).ravel() for _, b, _ in opp_boxes + pl_boxes]
+            cmd_sig = np.concatenate(sig_parts)
+
             if _mad(self._prev_cmd_sig, cmd_sig) > 10.0:
                 obs.ocr_triggered = True
-                # Opponent HUD (Name + exact HP%)
-                opp_lines, ms1 = self.ocr.read_lines(opp_card, upscale_if_narrow=260)
-                ocr_ms += ms1
-                for ln in opp_lines:
-                    m_pct = re.search(r"(\d{1,3})\s*%", ln.text)
+
+                # Parse field/weather/terrain banner if present
+                if "field_status_banner" in self.profile.rois:
+                    fb_crop = crop_norm(frame_bgr, self.profile.get_box("field_status_banner"))
+                    _, fb_ratio = _white_text_signature(fb_crop, (64, 16))
+                    if fb_ratio > 0.004:
+                        fb_lines, ms_fb = self.ocr.read_lines(fb_crop, upscale_if_narrow=240)
+                        ocr_ms += ms_fb
+                        if fb_lines:
+                            obs.field_banner_text = " ".join(ln.text for ln in fb_lines)
+
+                # Parse Opponent active HUD card(s)
+                for slot_idx, card_box, bar_box in opp_boxes:
+                    card = crop_norm(frame_bgr, card_box)
+                    slot_obs = ActiveSlotObservation(
+                        slot_index=slot_idx,
+                        hp_pct=estimate_hp_percent(crop_norm(frame_bgr, bar_box)),
+                    )
+                    opp_lines, ms1 = self.ocr.read_lines(card, upscale_if_narrow=360)
+                    ocr_ms += ms1
+                    joined_opp = " ".join(ln.text for ln in opp_lines)
+                    m_pct = re.search(r"(\d{1,3})\s*%", joined_opp)
                     if m_pct:
                         val = int(m_pct.group(1))
                         if 0 <= val <= 100:
-                            obs.opponent_hp_pct = float(val)
-                    elif obs.opponent_active_name is None and not re.search(r"\d+:\d+", ln.text):
-                        p_entry, score = self.db.match_pokemon(ln.text, min_score=0.52)
-                        if p_entry:
-                            obs.opponent_active_name = p_entry.zh_hant
-
-                # Player HUD (Name + exact HP/MaxHP)
-                pl_lines, ms2 = self.ocr.read_lines(pl_card, upscale_if_narrow=260)
-                ocr_ms += ms2
-                for ln in pl_lines:
-                    m_hp = re.search(r"(\d{1,3})\s*/\s*(\d{2,3})", ln.text)
-                    if m_hp:
-                        cur, mx = int(m_hp.group(1)), int(m_hp.group(2))
-                        if 0 <= cur <= mx and mx > 0:
-                            obs.player_hp_current = cur
-                            obs.player_hp_max = mx
-                            obs.player_hp_pct = round(100.0 * cur / mx, 1)
-                    elif obs.player_active_name is None:
+                            slot_obs.hp_pct = float(val)
+                            slot_obs.hp_is_exact = True
+                    for ln in opp_lines:
+                        if re.search(r"\d+\s*%|\d+:\d+", ln.text):
+                            continue
                         p_entry, _ = self.db.match_pokemon(ln.text, min_score=0.52)
                         if p_entry:
-                            obs.player_active_name = p_entry.zh_hant
+                            slot_obs.name = p_entry.zh_hant
+                            break
+                    # Fallback: dedicated padded 2x crop of the top name strip if whole-card OCR missed the name
+                    if slot_obs.name is None and card.shape[0] >= 16 and card.shape[1] >= 40:
+                        ch, cw = card.shape[:2]
+                        name_strip = card[: int(ch * 0.46), int(cw * 0.25) : int(cw * 0.88)]
+                        name_up = cv2.resize(name_strip, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+                        padded = cv2.copyMakeBorder(
+                            name_up, 18, 18, 24, 24, cv2.BORDER_CONSTANT, value=(60, 40, 120)
+                        )
+                        n_lines, ms_n = self.ocr.read_lines(padded, upscale_if_narrow=0, min_confidence=0.35)
+                        ocr_ms += ms_n
+                        for ln in n_lines:
+                            p_entry, _ = self.db.match_pokemon(ln.text, min_score=0.50)
+                            if p_entry:
+                                slot_obs.name = p_entry.zh_hant
+                                break
+                    if slot_obs.name:
+                        obs.opponent_active_slots.append(slot_obs)
 
-                # Player 4 moves + PP
+                # Parse Player active HUD card(s)
+                for slot_idx, card_box, bar_box in pl_boxes:
+                    card = crop_norm(frame_bgr, card_box)
+                    slot_obs = ActiveSlotObservation(
+                        slot_index=slot_idx,
+                        hp_pct=estimate_hp_percent(crop_norm(frame_bgr, bar_box)),
+                        is_selecting_command=_has_lime_glow(card) if is_doubles else True,
+                    )
+                    pl_lines, ms2 = self.ocr.read_lines(card, upscale_if_narrow=360)
+                    ocr_ms += ms2
+                    joined_pl = " ".join(ln.text for ln in pl_lines)
+                    # Italic '/' in Champions HP often OCRs as '7' (e.g. "199 7199" or "1517151")
+                    m_hp = re.search(r"(\d{1,3})\s*/\s*(\d{2,3})", joined_pl) or re.search(
+                        r"(\d{2,3})\s*7\s*(\d{2,3})", joined_pl
+                    )
+                    if m_hp:
+                        cur, mx = int(m_hp.group(1)), int(m_hp.group(2))
+                        if 0 <= cur <= mx and mx >= 20:
+                            slot_obs.hp_current = cur
+                            slot_obs.hp_max = mx
+                            slot_obs.hp_pct = round(100.0 * cur / mx, 1)
+                            slot_obs.hp_is_exact = True
+                    for ln in pl_lines:
+                        if re.fullmatch(r"[\d/\s]+", ln.text):
+                            continue
+                        p_entry, _ = self.db.match_pokemon(ln.text, min_score=0.52)
+                        if p_entry:
+                            slot_obs.name = p_entry.zh_hant
+                            break
+                    if slot_obs.name:
+                        obs.player_active_slots.append(slot_obs)
+
+                # Mirror slot 0 (or command-selecting slot) to legacy single fields for backwards compatibility
+                if obs.opponent_active_slots:
+                    o0 = obs.opponent_active_slots[0]
+                    obs.opponent_active_name = o0.name
+                    obs.opponent_hp_pct = o0.hp_pct
+                    obs.opponent_hp_is_exact = o0.hp_is_exact
+                if obs.player_active_slots:
+                    p_sel = next((s for s in obs.player_active_slots if s.is_selecting_command), obs.player_active_slots[0])
+                    obs.player_active_name = p_sel.name
+                    obs.player_hp_current = p_sel.hp_current
+                    obs.player_hp_max = p_sel.hp_max
+                    obs.player_hp_pct = p_sel.hp_pct
+
+                # Player 4 moves + PP (belongs to whichever player slot has the lime command glow)
                 moves_crop = crop_norm(frame_bgr, self.profile.get_box("player_moves_panel"))
                 mv_lines, ms3 = self.ocr.read_lines(moves_crop, upscale_if_narrow=320)
                 ocr_ms += ms3

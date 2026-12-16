@@ -1,0 +1,2522 @@
+[
+  {
+    "id": 1,
+    "zh_hant": "惡臭",
+    "zh_hans": "恶臭",
+    "en": "Stench",
+    "ja": "あくしゅう",
+    "ko": "악취"
+  },
+  {
+    "id": 2,
+    "zh_hant": "降雨",
+    "zh_hans": "降雨",
+    "en": "Drizzle",
+    "ja": "あめふらし",
+    "ko": "잔비"
+  },
+  {
+    "id": 3,
+    "zh_hant": "加速",
+    "zh_hans": "加速",
+    "en": "Speed Boost",
+    "ja": "かそく",
+    "ko": "가속"
+  },
+  {
+    "id": 4,
+    "zh_hant": "戰鬥盔甲",
+    "zh_hans": "战斗盔甲",
+    "en": "Battle Armor",
+    "ja": "カブトアーマー",
+    "ko": "전투무장"
+  },
+  {
+    "id": 5,
+    "zh_hant": "結實",
+    "zh_hans": "结实",
+    "en": "Sturdy",
+    "ja": "がんじょう",
+    "ko": "옹골참"
+  },
+  {
+    "id": 6,
+    "zh_hant": "濕氣",
+    "zh_hans": "湿气",
+    "en": "Damp",
+    "ja": "しめりけ",
+    "ko": "습기"
+  },
+  {
+    "id": 7,
+    "zh_hant": "柔軟",
+    "zh_hans": "柔软",
+    "en": "Limber",
+    "ja": "じゅうなん",
+    "ko": "유연"
+  },
+  {
+    "id": 8,
+    "zh_hant": "沙隱",
+    "zh_hans": "沙隐",
+    "en": "Sand Veil",
+    "ja": "すながくれ",
+    "ko": "모래숨기"
+  },
+  {
+    "id": 9,
+    "zh_hant": "靜電",
+    "zh_hans": "静电",
+    "en": "Static",
+    "ja": "せいでんき",
+    "ko": "정전기"
+  },
+  {
+    "id": 10,
+    "zh_hant": "蓄電",
+    "zh_hans": "蓄电",
+    "en": "Volt Absorb",
+    "ja": "ちくでん",
+    "ko": "축전"
+  },
+  {
+    "id": 11,
+    "zh_hant": "儲水",
+    "zh_hans": "储水",
+    "en": "Water Absorb",
+    "ja": "ちょすい",
+    "ko": "저수"
+  },
+  {
+    "id": 12,
+    "zh_hant": "遲鈍",
+    "zh_hans": "迟钝",
+    "en": "Oblivious",
+    "ja": "どんかん",
+    "ko": "둔감"
+  },
+  {
+    "id": 13,
+    "zh_hant": "無關天氣",
+    "zh_hans": "无关天气",
+    "en": "Cloud Nine",
+    "ja": "ノーてんき",
+    "ko": "날씨부정"
+  },
+  {
+    "id": 14,
+    "zh_hant": "複眼",
+    "zh_hans": "复眼",
+    "en": "Compound Eyes",
+    "ja": "ふくがん",
+    "ko": "복안"
+  },
+  {
+    "id": 15,
+    "zh_hant": "不眠",
+    "zh_hans": "不眠",
+    "en": "Insomnia",
+    "ja": "ふみん",
+    "ko": "불면"
+  },
+  {
+    "id": 16,
+    "zh_hant": "變色",
+    "zh_hans": "变色",
+    "en": "Color Change",
+    "ja": "へんしょく",
+    "ko": "변색"
+  },
+  {
+    "id": 17,
+    "zh_hant": "免疫",
+    "zh_hans": "免疫",
+    "en": "Immunity",
+    "ja": "めんえき",
+    "ko": "면역"
+  },
+  {
+    "id": 18,
+    "zh_hant": "引火",
+    "zh_hans": "引火",
+    "en": "Flash Fire",
+    "ja": "もらいび",
+    "ko": "타오르는불꽃"
+  },
+  {
+    "id": 19,
+    "zh_hant": "鱗粉",
+    "zh_hans": "鳞粉",
+    "en": "Shield Dust",
+    "ja": "りんぷん",
+    "ko": "인분"
+  },
+  {
+    "id": 20,
+    "zh_hant": "我行我素",
+    "zh_hans": "我行我素",
+    "en": "Own Tempo",
+    "ja": "マイペース",
+    "ko": "마이페이스"
+  },
+  {
+    "id": 21,
+    "zh_hant": "吸盤",
+    "zh_hans": "吸盘",
+    "en": "Suction Cups",
+    "ja": "きゅうばん",
+    "ko": "흡반"
+  },
+  {
+    "id": 22,
+    "zh_hant": "威嚇",
+    "zh_hans": "威吓",
+    "en": "Intimidate",
+    "ja": "いかく",
+    "ko": "위협"
+  },
+  {
+    "id": 23,
+    "zh_hant": "踩影",
+    "zh_hans": "踩影",
+    "en": "Shadow Tag",
+    "ja": "かげふみ",
+    "ko": "그림자밟기"
+  },
+  {
+    "id": 24,
+    "zh_hant": "粗糙皮膚",
+    "zh_hans": "粗糙皮肤",
+    "en": "Rough Skin",
+    "ja": "さめはだ",
+    "ko": "까칠한피부"
+  },
+  {
+    "id": 25,
+    "zh_hant": "神奇守護",
+    "zh_hans": "神奇守护",
+    "en": "Wonder Guard",
+    "ja": "ふしぎなまもり",
+    "ko": "불가사의부적"
+  },
+  {
+    "id": 26,
+    "zh_hant": "飄浮",
+    "zh_hans": "飘浮",
+    "en": "Levitate",
+    "ja": "ふゆう",
+    "ko": "부유"
+  },
+  {
+    "id": 27,
+    "zh_hant": "孢子",
+    "zh_hans": "孢子",
+    "en": "Effect Spore",
+    "ja": "ほうし",
+    "ko": "포자"
+  },
+  {
+    "id": 28,
+    "zh_hant": "同步",
+    "zh_hans": "同步",
+    "en": "Synchronize",
+    "ja": "シンクロ",
+    "ko": "싱크로"
+  },
+  {
+    "id": 29,
+    "zh_hant": "恆淨之軀",
+    "zh_hans": "恒净之躯",
+    "en": "Clear Body",
+    "ja": "クリアボディ",
+    "ko": "클리어바디"
+  },
+  {
+    "id": 30,
+    "zh_hant": "自然回復",
+    "zh_hans": "自然回复",
+    "en": "Natural Cure",
+    "ja": "しぜんかいふく",
+    "ko": "자연회복"
+  },
+  {
+    "id": 31,
+    "zh_hant": "避雷針",
+    "zh_hans": "避雷针",
+    "en": "Lightning Rod",
+    "ja": "ひらいしん",
+    "ko": "피뢰침"
+  },
+  {
+    "id": 32,
+    "zh_hant": "天恩",
+    "zh_hans": "天恩",
+    "en": "Serene Grace",
+    "ja": "てんのめぐみ",
+    "ko": "하늘의은총"
+  },
+  {
+    "id": 33,
+    "zh_hant": "悠游自如",
+    "zh_hans": "悠游自如",
+    "en": "Swift Swim",
+    "ja": "すいすい",
+    "ko": "쓱쓱"
+  },
+  {
+    "id": 34,
+    "zh_hant": "葉綠素",
+    "zh_hans": "叶绿素",
+    "en": "Chlorophyll",
+    "ja": "ようりょくそ",
+    "ko": "엽록소"
+  },
+  {
+    "id": 35,
+    "zh_hant": "發光",
+    "zh_hans": "发光",
+    "en": "Illuminate",
+    "ja": "はっこう",
+    "ko": "발광"
+  },
+  {
+    "id": 36,
+    "zh_hant": "複製",
+    "zh_hans": "复制",
+    "en": "Trace",
+    "ja": "トレース",
+    "ko": "트레이스"
+  },
+  {
+    "id": 37,
+    "zh_hant": "大力士",
+    "zh_hans": "大力士",
+    "en": "Huge Power",
+    "ja": "ちからもち",
+    "ko": "천하장사"
+  },
+  {
+    "id": 38,
+    "zh_hant": "毒刺",
+    "zh_hans": "毒刺",
+    "en": "Poison Point",
+    "ja": "どくのトゲ",
+    "ko": "독가시"
+  },
+  {
+    "id": 39,
+    "zh_hant": "精神力",
+    "zh_hans": "精神力",
+    "en": "Inner Focus",
+    "ja": "せいしんりょく",
+    "ko": "정신력"
+  },
+  {
+    "id": 40,
+    "zh_hant": "熔岩鎧甲",
+    "zh_hans": "熔岩铠甲",
+    "en": "Magma Armor",
+    "ja": "マグマのよろい",
+    "ko": "마그마의무장"
+  },
+  {
+    "id": 41,
+    "zh_hant": "水幕",
+    "zh_hans": "水幕",
+    "en": "Water Veil",
+    "ja": "みずのベール",
+    "ko": "수의베일"
+  },
+  {
+    "id": 42,
+    "zh_hant": "磁力",
+    "zh_hans": "磁力",
+    "en": "Magnet Pull",
+    "ja": "じりょく",
+    "ko": "자력"
+  },
+  {
+    "id": 43,
+    "zh_hant": "隔音",
+    "zh_hans": "隔音",
+    "en": "Soundproof",
+    "ja": "ぼうおん",
+    "ko": "방음"
+  },
+  {
+    "id": 44,
+    "zh_hant": "雨盤",
+    "zh_hans": "雨盘",
+    "en": "Rain Dish",
+    "ja": "あめうけざら",
+    "ko": "젖은접시"
+  },
+  {
+    "id": 45,
+    "zh_hant": "揚沙",
+    "zh_hans": "扬沙",
+    "en": "Sand Stream",
+    "ja": "すなおこし",
+    "ko": "모래날림"
+  },
+  {
+    "id": 46,
+    "zh_hant": "壓迫感",
+    "zh_hans": "压迫感",
+    "en": "Pressure",
+    "ja": "プレッシャー",
+    "ko": "프레셔"
+  },
+  {
+    "id": 47,
+    "zh_hant": "厚脂肪",
+    "zh_hans": "厚脂肪",
+    "en": "Thick Fat",
+    "ja": "あついしぼう",
+    "ko": "두꺼운지방"
+  },
+  {
+    "id": 48,
+    "zh_hant": "早起",
+    "zh_hans": "早起",
+    "en": "Early Bird",
+    "ja": "はやおき",
+    "ko": "일찍기상"
+  },
+  {
+    "id": 49,
+    "zh_hant": "火焰之軀",
+    "zh_hans": "火焰之躯",
+    "en": "Flame Body",
+    "ja": "ほのおのからだ",
+    "ko": "불꽃몸"
+  },
+  {
+    "id": 50,
+    "zh_hant": "逃跑",
+    "zh_hans": "逃跑",
+    "en": "Run Away",
+    "ja": "にげあし",
+    "ko": "도주"
+  },
+  {
+    "id": 51,
+    "zh_hant": "銳利目光",
+    "zh_hans": "锐利目光",
+    "en": "Keen Eye",
+    "ja": "するどいめ",
+    "ko": "날카로운눈"
+  },
+  {
+    "id": 52,
+    "zh_hant": "怪力鉗",
+    "zh_hans": "怪力钳",
+    "en": "Hyper Cutter",
+    "ja": "かいりきバサミ",
+    "ko": "괴력집게"
+  },
+  {
+    "id": 53,
+    "zh_hant": "撿拾",
+    "zh_hans": "捡拾",
+    "en": "Pickup",
+    "ja": "ものひろい",
+    "ko": "픽업"
+  },
+  {
+    "id": 54,
+    "zh_hant": "懶惰",
+    "zh_hans": "懒惰",
+    "en": "Truant",
+    "ja": "なまけ",
+    "ko": "게으름"
+  },
+  {
+    "id": 55,
+    "zh_hant": "活力",
+    "zh_hans": "活力",
+    "en": "Hustle",
+    "ja": "はりきり",
+    "ko": "의욕"
+  },
+  {
+    "id": 56,
+    "zh_hant": "迷人之軀",
+    "zh_hans": "迷人之躯",
+    "en": "Cute Charm",
+    "ja": "メロメロボディ",
+    "ko": "헤롱헤롱바디"
+  },
+  {
+    "id": 57,
+    "zh_hant": "正電",
+    "zh_hans": "正电",
+    "en": "Plus",
+    "ja": "プラス",
+    "ko": "플러스"
+  },
+  {
+    "id": 58,
+    "zh_hant": "負電",
+    "zh_hans": "负电",
+    "en": "Minus",
+    "ja": "マイナス",
+    "ko": "마이너스"
+  },
+  {
+    "id": 59,
+    "zh_hant": "陰晴不定",
+    "zh_hans": "阴晴不定",
+    "en": "Forecast",
+    "ja": "てんきや",
+    "ko": "기분파"
+  },
+  {
+    "id": 60,
+    "zh_hant": "黏著",
+    "zh_hans": "黏着",
+    "en": "Sticky Hold",
+    "ja": "ねんちゃく",
+    "ko": "점착"
+  },
+  {
+    "id": 61,
+    "zh_hant": "蛻皮",
+    "zh_hans": "蜕皮",
+    "en": "Shed Skin",
+    "ja": "だっぴ",
+    "ko": "탈피"
+  },
+  {
+    "id": 62,
+    "zh_hant": "毅力",
+    "zh_hans": "毅力",
+    "en": "Guts",
+    "ja": "こんじょう",
+    "ko": "근성"
+  },
+  {
+    "id": 63,
+    "zh_hant": "神奇鱗片",
+    "zh_hans": "神奇鳞片",
+    "en": "Marvel Scale",
+    "ja": "ふしぎなうろこ",
+    "ko": "이상한비늘"
+  },
+  {
+    "id": 64,
+    "zh_hant": "污泥漿",
+    "zh_hans": "污泥浆",
+    "en": "Liquid Ooze",
+    "ja": "ヘドロえき",
+    "ko": "해감액"
+  },
+  {
+    "id": 65,
+    "zh_hant": "茂盛",
+    "zh_hans": "茂盛",
+    "en": "Overgrow",
+    "ja": "しんりょく",
+    "ko": "심록"
+  },
+  {
+    "id": 66,
+    "zh_hant": "猛火",
+    "zh_hans": "猛火",
+    "en": "Blaze",
+    "ja": "もうか",
+    "ko": "맹화"
+  },
+  {
+    "id": 67,
+    "zh_hant": "激流",
+    "zh_hans": "激流",
+    "en": "Torrent",
+    "ja": "げきりゅう",
+    "ko": "급류"
+  },
+  {
+    "id": 68,
+    "zh_hant": "蟲之預感",
+    "zh_hans": "虫之预感",
+    "en": "Swarm",
+    "ja": "むしのしらせ",
+    "ko": "벌레의알림"
+  },
+  {
+    "id": 69,
+    "zh_hant": "堅硬腦袋",
+    "zh_hans": "坚硬脑袋",
+    "en": "Rock Head",
+    "ja": "いしあたま",
+    "ko": "돌머리"
+  },
+  {
+    "id": 70,
+    "zh_hant": "日照",
+    "zh_hans": "日照",
+    "en": "Drought",
+    "ja": "ひでり",
+    "ko": "가뭄"
+  },
+  {
+    "id": 71,
+    "zh_hant": "沙穴",
+    "zh_hans": "沙穴",
+    "en": "Arena Trap",
+    "ja": "ありじごく",
+    "ko": "개미지옥"
+  },
+  {
+    "id": 72,
+    "zh_hant": "幹勁",
+    "zh_hans": "干劲",
+    "en": "Vital Spirit",
+    "ja": "やるき",
+    "ko": "의기양양"
+  },
+  {
+    "id": 73,
+    "zh_hant": "白色煙霧",
+    "zh_hans": "白色烟雾",
+    "en": "White Smoke",
+    "ja": "しろいけむり",
+    "ko": "하얀연기"
+  },
+  {
+    "id": 74,
+    "zh_hant": "瑜伽之力",
+    "zh_hans": "瑜伽之力",
+    "en": "Pure Power",
+    "ja": "ヨガパワー",
+    "ko": "순수한힘"
+  },
+  {
+    "id": 75,
+    "zh_hant": "硬殼盔甲",
+    "zh_hans": "硬壳盔甲",
+    "en": "Shell Armor",
+    "ja": "シェルアーマー",
+    "ko": "조가비갑옷"
+  },
+  {
+    "id": 76,
+    "zh_hant": "氣閘",
+    "zh_hans": "气闸",
+    "en": "Air Lock",
+    "ja": "エアロック",
+    "ko": "에어록"
+  },
+  {
+    "id": 77,
+    "zh_hant": "蹣跚",
+    "zh_hans": "蹒跚",
+    "en": "Tangled Feet",
+    "ja": "ちどりあし",
+    "ko": "갈지자걸음"
+  },
+  {
+    "id": 78,
+    "zh_hant": "電氣引擎",
+    "zh_hans": "电气引擎",
+    "en": "Motor Drive",
+    "ja": "でんきエンジン",
+    "ko": "전기엔진"
+  },
+  {
+    "id": 79,
+    "zh_hant": "鬥爭心",
+    "zh_hans": "斗争心",
+    "en": "Rivalry",
+    "ja": "とうそうしん",
+    "ko": "투쟁심"
+  },
+  {
+    "id": 80,
+    "zh_hant": "不屈之心",
+    "zh_hans": "不屈之心",
+    "en": "Steadfast",
+    "ja": "ふくつのこころ",
+    "ko": "불굴의마음"
+  },
+  {
+    "id": 81,
+    "zh_hant": "雪隱",
+    "zh_hans": "雪隐",
+    "en": "Snow Cloak",
+    "ja": "ゆきがくれ",
+    "ko": "눈숨기"
+  },
+  {
+    "id": 82,
+    "zh_hant": "貪吃鬼",
+    "zh_hans": "贪吃鬼",
+    "en": "Gluttony",
+    "ja": "くいしんぼう",
+    "ko": "먹보"
+  },
+  {
+    "id": 83,
+    "zh_hant": "憤怒穴位",
+    "zh_hans": "愤怒穴位",
+    "en": "Anger Point",
+    "ja": "いかりのつぼ",
+    "ko": "분노의경혈"
+  },
+  {
+    "id": 84,
+    "zh_hant": "輕裝",
+    "zh_hans": "轻装",
+    "en": "Unburden",
+    "ja": "かるわざ",
+    "ko": "곡예"
+  },
+  {
+    "id": 85,
+    "zh_hant": "耐熱",
+    "zh_hans": "耐热",
+    "en": "Heatproof",
+    "ja": "たいねつ",
+    "ko": "내열"
+  },
+  {
+    "id": 86,
+    "zh_hant": "單純",
+    "zh_hans": "单纯",
+    "en": "Simple",
+    "ja": "たんじゅん",
+    "ko": "단순"
+  },
+  {
+    "id": 87,
+    "zh_hant": "乾燥皮膚",
+    "zh_hans": "干燥皮肤",
+    "en": "Dry Skin",
+    "ja": "かんそうはだ",
+    "ko": "건조피부"
+  },
+  {
+    "id": 88,
+    "zh_hant": "下載",
+    "zh_hans": "下载",
+    "en": "Download",
+    "ja": "ダウンロード",
+    "ko": "다운로드"
+  },
+  {
+    "id": 89,
+    "zh_hant": "鐵拳",
+    "zh_hans": "铁拳",
+    "en": "Iron Fist",
+    "ja": "てつのこぶし",
+    "ko": "철주먹"
+  },
+  {
+    "id": 90,
+    "zh_hant": "毒療",
+    "zh_hans": "毒疗",
+    "en": "Poison Heal",
+    "ja": "ポイズンヒール",
+    "ko": "포이즌힐"
+  },
+  {
+    "id": 91,
+    "zh_hant": "適應力",
+    "zh_hans": "适应力",
+    "en": "Adaptability",
+    "ja": "てきおうりょく",
+    "ko": "적응력"
+  },
+  {
+    "id": 92,
+    "zh_hant": "連續攻擊",
+    "zh_hans": "连续攻击",
+    "en": "Skill Link",
+    "ja": "スキルリンク",
+    "ko": "스킬링크"
+  },
+  {
+    "id": 93,
+    "zh_hant": "濕潤之軀",
+    "zh_hans": "湿润之躯",
+    "en": "Hydration",
+    "ja": "うるおいボディ",
+    "ko": "촉촉바디"
+  },
+  {
+    "id": 94,
+    "zh_hant": "太陽之力",
+    "zh_hans": "太阳之力",
+    "en": "Solar Power",
+    "ja": "サンパワー",
+    "ko": "선파워"
+  },
+  {
+    "id": 95,
+    "zh_hant": "飛毛腿",
+    "zh_hans": "飞毛腿",
+    "en": "Quick Feet",
+    "ja": "はやあし",
+    "ko": "속보"
+  },
+  {
+    "id": 96,
+    "zh_hant": "一般皮膚",
+    "zh_hans": "一般皮肤",
+    "en": "Normalize",
+    "ja": "ノーマルスキン",
+    "ko": "노말스킨"
+  },
+  {
+    "id": 97,
+    "zh_hant": "狙擊手",
+    "zh_hans": "狙击手",
+    "en": "Sniper",
+    "ja": "スナイパー",
+    "ko": "스나이퍼"
+  },
+  {
+    "id": 98,
+    "zh_hant": "魔法防守",
+    "zh_hans": "魔法防守",
+    "en": "Magic Guard",
+    "ja": "マジックガード",
+    "ko": "매직가드"
+  },
+  {
+    "id": 99,
+    "zh_hant": "無防守",
+    "zh_hans": "无防守",
+    "en": "No Guard",
+    "ja": "ノーガード",
+    "ko": "노가드"
+  },
+  {
+    "id": 100,
+    "zh_hant": "慢出",
+    "zh_hans": "慢出",
+    "en": "Stall",
+    "ja": "あとだし",
+    "ko": "시간벌기"
+  },
+  {
+    "id": 101,
+    "zh_hant": "技術高手",
+    "zh_hans": "技术高手",
+    "en": "Technician",
+    "ja": "テクニシャン",
+    "ko": "테크니션"
+  },
+  {
+    "id": 102,
+    "zh_hant": "葉子防守",
+    "zh_hans": "叶子防守",
+    "en": "Leaf Guard",
+    "ja": "リーフガード",
+    "ko": "리프가드"
+  },
+  {
+    "id": 103,
+    "zh_hant": "笨拙",
+    "zh_hans": "笨拙",
+    "en": "Klutz",
+    "ja": "ぶきよう",
+    "ko": "서투름"
+  },
+  {
+    "id": 104,
+    "zh_hant": "破格",
+    "zh_hans": "破格",
+    "en": "Mold Breaker",
+    "ja": "かたやぶり",
+    "ko": "틀깨기"
+  },
+  {
+    "id": 105,
+    "zh_hant": "超幸運",
+    "zh_hans": "超幸运",
+    "en": "Super Luck",
+    "ja": "きょううん",
+    "ko": "대운"
+  },
+  {
+    "id": 106,
+    "zh_hant": "引爆",
+    "zh_hans": "诱爆",
+    "en": "Aftermath",
+    "ja": "ゆうばく",
+    "ko": "유폭"
+  },
+  {
+    "id": 107,
+    "zh_hant": "危險預知",
+    "zh_hans": "危险预知",
+    "en": "Anticipation",
+    "ja": "きけんよち",
+    "ko": "위험예지"
+  },
+  {
+    "id": 108,
+    "zh_hant": "預知夢",
+    "zh_hans": "预知梦",
+    "en": "Forewarn",
+    "ja": "よちむ",
+    "ko": "예지몽"
+  },
+  {
+    "id": 109,
+    "zh_hant": "純樸",
+    "zh_hans": "纯朴",
+    "en": "Unaware",
+    "ja": "てんねん",
+    "ko": "천진"
+  },
+  {
+    "id": 110,
+    "zh_hant": "有色眼鏡",
+    "zh_hans": "有色眼镜",
+    "en": "Tinted Lens",
+    "ja": "いろめがね",
+    "ko": "색안경"
+  },
+  {
+    "id": 111,
+    "zh_hant": "過濾",
+    "zh_hans": "过滤",
+    "en": "Filter",
+    "ja": "フィルター",
+    "ko": "필터"
+  },
+  {
+    "id": 112,
+    "zh_hant": "慢啟動",
+    "zh_hans": "慢启动",
+    "en": "Slow Start",
+    "ja": "スロースタート",
+    "ko": "슬로스타트"
+  },
+  {
+    "id": 113,
+    "zh_hant": "膽量",
+    "zh_hans": "胆量",
+    "en": "Scrappy",
+    "ja": "きもったま",
+    "ko": "배짱"
+  },
+  {
+    "id": 114,
+    "zh_hant": "引水",
+    "zh_hans": "引水",
+    "en": "Storm Drain",
+    "ja": "よびみず",
+    "ko": "마중물"
+  },
+  {
+    "id": 115,
+    "zh_hant": "冰凍之軀",
+    "zh_hans": "冰冻之躯",
+    "en": "Ice Body",
+    "ja": "アイスボディ",
+    "ko": "아이스바디"
+  },
+  {
+    "id": 116,
+    "zh_hant": "堅硬岩石",
+    "zh_hans": "坚硬岩石",
+    "en": "Solid Rock",
+    "ja": "ハードロック",
+    "ko": "하드록"
+  },
+  {
+    "id": 117,
+    "zh_hant": "降雪",
+    "zh_hans": "降雪",
+    "en": "Snow Warning",
+    "ja": "ゆきふらし",
+    "ko": "눈퍼뜨리기"
+  },
+  {
+    "id": 118,
+    "zh_hant": "採蜜",
+    "zh_hans": "采蜜",
+    "en": "Honey Gather",
+    "ja": "みつあつめ",
+    "ko": "꿀모으기"
+  },
+  {
+    "id": 119,
+    "zh_hant": "察覺",
+    "zh_hans": "察觉",
+    "en": "Frisk",
+    "ja": "おみとおし",
+    "ko": "통찰"
+  },
+  {
+    "id": 120,
+    "zh_hant": "捨身",
+    "zh_hans": "舍身",
+    "en": "Reckless",
+    "ja": "すてみ",
+    "ko": "이판사판"
+  },
+  {
+    "id": 121,
+    "zh_hant": "多屬性",
+    "zh_hans": "多属性",
+    "en": "Multitype",
+    "ja": "マルチタイプ",
+    "ko": "멀티타입"
+  },
+  {
+    "id": 122,
+    "zh_hant": "花之禮",
+    "zh_hans": "花之礼",
+    "en": "Flower Gift",
+    "ja": "フラワーギフト",
+    "ko": "플라워기프트"
+  },
+  {
+    "id": 123,
+    "zh_hant": "夢魘",
+    "zh_hans": "梦魇",
+    "en": "Bad Dreams",
+    "ja": "ナイトメア",
+    "ko": "나이트메어"
+  },
+  {
+    "id": 124,
+    "zh_hant": "順手牽羊",
+    "zh_hans": "顺手牵羊",
+    "en": "Pickpocket",
+    "ja": "わるいてぐせ",
+    "ko": "나쁜손버릇"
+  },
+  {
+    "id": 125,
+    "zh_hant": "強行",
+    "zh_hans": "强行",
+    "en": "Sheer Force",
+    "ja": "ちからずく",
+    "ko": "우격다짐"
+  },
+  {
+    "id": 126,
+    "zh_hant": "唱反調",
+    "zh_hans": "唱反调",
+    "en": "Contrary",
+    "ja": "あまのじゃく",
+    "ko": "심술꾸러기"
+  },
+  {
+    "id": 127,
+    "zh_hant": "緊張感",
+    "zh_hans": "紧张感",
+    "en": "Unnerve",
+    "ja": "きんちょうかん",
+    "ko": "긴장감"
+  },
+  {
+    "id": 128,
+    "zh_hant": "不服輸",
+    "zh_hans": "不服输",
+    "en": "Defiant",
+    "ja": "まけんき",
+    "ko": "오기"
+  },
+  {
+    "id": 129,
+    "zh_hant": "軟弱",
+    "zh_hans": "软弱",
+    "en": "Defeatist",
+    "ja": "よわき",
+    "ko": "무기력"
+  },
+  {
+    "id": 130,
+    "zh_hant": "詛咒之軀",
+    "zh_hans": "咒术之躯",
+    "en": "Cursed Body",
+    "ja": "のろわれボディ",
+    "ko": "저주받은바디"
+  },
+  {
+    "id": 131,
+    "zh_hant": "治癒之心",
+    "zh_hans": "治愈之心",
+    "en": "Healer",
+    "ja": "いやしのこころ",
+    "ko": "치유의마음"
+  },
+  {
+    "id": 132,
+    "zh_hant": "友情防守",
+    "zh_hans": "友情防守",
+    "en": "Friend Guard",
+    "ja": "フレンドガード",
+    "ko": "프렌드가드"
+  },
+  {
+    "id": 133,
+    "zh_hant": "碎裂鎧甲",
+    "zh_hans": "碎裂铠甲",
+    "en": "Weak Armor",
+    "ja": "くだけるよろい",
+    "ko": "깨어진갑옷"
+  },
+  {
+    "id": 134,
+    "zh_hant": "重金屬",
+    "zh_hans": "重金属",
+    "en": "Heavy Metal",
+    "ja": "ヘヴィメタル",
+    "ko": "헤비메탈"
+  },
+  {
+    "id": 135,
+    "zh_hant": "輕金屬",
+    "zh_hans": "轻金属",
+    "en": "Light Metal",
+    "ja": "ライトメタル",
+    "ko": "라이트메탈"
+  },
+  {
+    "id": 136,
+    "zh_hant": "多重鱗片",
+    "zh_hans": "多重鳞片",
+    "en": "Multiscale",
+    "ja": "マルチスケイル",
+    "ko": "멀티스케일"
+  },
+  {
+    "id": 137,
+    "zh_hant": "中毒激升",
+    "zh_hans": "中毒激升",
+    "en": "Toxic Boost",
+    "ja": "どくぼうそう",
+    "ko": "독폭주"
+  },
+  {
+    "id": 138,
+    "zh_hant": "受熱激升",
+    "zh_hans": "受热激升",
+    "en": "Flare Boost",
+    "ja": "ねつぼうそう",
+    "ko": "열폭주"
+  },
+  {
+    "id": 139,
+    "zh_hant": "收穫",
+    "zh_hans": "收获",
+    "en": "Harvest",
+    "ja": "しゅうかく",
+    "ko": "수확"
+  },
+  {
+    "id": 140,
+    "zh_hant": "心靈感應",
+    "zh_hans": "心灵感应",
+    "en": "Telepathy",
+    "ja": "テレパシー",
+    "ko": "텔레파시"
+  },
+  {
+    "id": 141,
+    "zh_hant": "心情不定",
+    "zh_hans": "心情不定",
+    "en": "Moody",
+    "ja": "ムラっけ",
+    "ko": "변덕쟁이"
+  },
+  {
+    "id": 142,
+    "zh_hant": "防塵",
+    "zh_hans": "防尘",
+    "en": "Overcoat",
+    "ja": "ぼうじん",
+    "ko": "방진"
+  },
+  {
+    "id": 143,
+    "zh_hant": "毒手",
+    "zh_hans": "毒手",
+    "en": "Poison Touch",
+    "ja": "どくしゅ",
+    "ko": "독수"
+  },
+  {
+    "id": 144,
+    "zh_hant": "再生力",
+    "zh_hans": "再生力",
+    "en": "Regenerator",
+    "ja": "さいせいりょく",
+    "ko": "재생력"
+  },
+  {
+    "id": 145,
+    "zh_hant": "健壯胸肌",
+    "zh_hans": "健壮胸肌",
+    "en": "Big Pecks",
+    "ja": "はとむね",
+    "ko": "부풀린가슴"
+  },
+  {
+    "id": 146,
+    "zh_hant": "撥沙",
+    "zh_hans": "拨沙",
+    "en": "Sand Rush",
+    "ja": "すなかき",
+    "ko": "모래헤치기"
+  },
+  {
+    "id": 147,
+    "zh_hant": "奇跡皮膚",
+    "zh_hans": "奇迹皮肤",
+    "en": "Wonder Skin",
+    "ja": "ミラクルスキン",
+    "ko": "미라클스킨"
+  },
+  {
+    "id": 148,
+    "zh_hant": "分析",
+    "zh_hans": "分析",
+    "en": "Analytic",
+    "ja": "アナライズ",
+    "ko": "애널라이즈"
+  },
+  {
+    "id": 149,
+    "zh_hant": "幻覺",
+    "zh_hans": "幻觉",
+    "en": "Illusion",
+    "ja": "イリュージョン",
+    "ko": "일루전"
+  },
+  {
+    "id": 150,
+    "zh_hant": "變身者",
+    "zh_hans": "变身者",
+    "en": "Imposter",
+    "ja": "かわりもの",
+    "ko": "괴짜"
+  },
+  {
+    "id": 151,
+    "zh_hant": "穿透",
+    "zh_hans": "穿透",
+    "en": "Infiltrator",
+    "ja": "すりぬけ",
+    "ko": "틈새포착"
+  },
+  {
+    "id": 152,
+    "zh_hant": "木乃伊",
+    "zh_hans": "木乃伊",
+    "en": "Mummy",
+    "ja": "ミイラ",
+    "ko": "미라"
+  },
+  {
+    "id": 153,
+    "zh_hant": "自信過度",
+    "zh_hans": "自信过度",
+    "en": "Moxie",
+    "ja": "じしんかじょう",
+    "ko": "자기과신"
+  },
+  {
+    "id": 154,
+    "zh_hant": "正義之心",
+    "zh_hans": "正义之心",
+    "en": "Justified",
+    "ja": "せいぎのこころ",
+    "ko": "정의의마음"
+  },
+  {
+    "id": 155,
+    "zh_hant": "膽怯",
+    "zh_hans": "胆怯",
+    "en": "Rattled",
+    "ja": "びびり",
+    "ko": "주눅"
+  },
+  {
+    "id": 156,
+    "zh_hant": "魔法鏡",
+    "zh_hans": "魔法镜",
+    "en": "Magic Bounce",
+    "ja": "マジックミラー",
+    "ko": "매직미러"
+  },
+  {
+    "id": 157,
+    "zh_hant": "食草",
+    "zh_hans": "食草",
+    "en": "Sap Sipper",
+    "ja": "そうしょく",
+    "ko": "초식"
+  },
+  {
+    "id": 158,
+    "zh_hant": "惡作劇之心",
+    "zh_hans": "恶作剧之心",
+    "en": "Prankster",
+    "ja": "いたずらごころ",
+    "ko": "짓궂은마음"
+  },
+  {
+    "id": 159,
+    "zh_hant": "沙之力",
+    "zh_hans": "沙之力",
+    "en": "Sand Force",
+    "ja": "すなのちから",
+    "ko": "모래의힘"
+  },
+  {
+    "id": 160,
+    "zh_hant": "鐵刺",
+    "zh_hans": "铁刺",
+    "en": "Iron Barbs",
+    "ja": "てつのトゲ",
+    "ko": "철가시"
+  },
+  {
+    "id": 161,
+    "zh_hant": "達摩模式",
+    "zh_hans": "达摩模式",
+    "en": "Zen Mode",
+    "ja": "ダルマモード",
+    "ko": "달마모드"
+  },
+  {
+    "id": 162,
+    "zh_hant": "勝利之星",
+    "zh_hans": "胜利之星",
+    "en": "Victory Star",
+    "ja": "しょうりのほし",
+    "ko": "승리의별"
+  },
+  {
+    "id": 163,
+    "zh_hant": "渦輪火焰",
+    "zh_hans": "涡轮火焰",
+    "en": "Turboblaze",
+    "ja": "ターボブレイズ",
+    "ko": "터보블레이즈"
+  },
+  {
+    "id": 164,
+    "zh_hant": "兆級電壓",
+    "zh_hans": "兆级电压",
+    "en": "Teravolt",
+    "ja": "テラボルテージ",
+    "ko": "테라볼티지"
+  },
+  {
+    "id": 165,
+    "zh_hant": "芳香幕",
+    "zh_hans": "芳香幕",
+    "en": "Aroma Veil",
+    "ja": "アロマベール",
+    "ko": "아로마베일"
+  },
+  {
+    "id": 166,
+    "zh_hant": "花幕",
+    "zh_hans": "花幕",
+    "en": "Flower Veil",
+    "ja": "フラワーベール",
+    "ko": "플라워베일"
+  },
+  {
+    "id": 167,
+    "zh_hant": "頰囊",
+    "zh_hans": "颊囊",
+    "en": "Cheek Pouch",
+    "ja": "ほおぶくろ",
+    "ko": "볼주머니"
+  },
+  {
+    "id": 168,
+    "zh_hant": "變幻自如",
+    "zh_hans": "变幻自如",
+    "en": "Protean",
+    "ja": "へんげんじざい",
+    "ko": "변환자재"
+  },
+  {
+    "id": 169,
+    "zh_hant": "毛皮大衣",
+    "zh_hans": "毛皮大衣",
+    "en": "Fur Coat",
+    "ja": "ファーコート",
+    "ko": "퍼코트"
+  },
+  {
+    "id": 170,
+    "zh_hant": "魔術師",
+    "zh_hans": "魔术师",
+    "en": "Magician",
+    "ja": "マジシャン",
+    "ko": "매지션"
+  },
+  {
+    "id": 171,
+    "zh_hant": "防彈",
+    "zh_hans": "防弹",
+    "en": "Bulletproof",
+    "ja": "ぼうだん",
+    "ko": "방탄"
+  },
+  {
+    "id": 172,
+    "zh_hant": "好勝",
+    "zh_hans": "好胜",
+    "en": "Competitive",
+    "ja": "かちき",
+    "ko": "승기"
+  },
+  {
+    "id": 173,
+    "zh_hant": "強壯之顎",
+    "zh_hans": "强壮之颚",
+    "en": "Strong Jaw",
+    "ja": "がんじょうあご",
+    "ko": "옹골찬턱"
+  },
+  {
+    "id": 174,
+    "zh_hant": "冰凍皮膚",
+    "zh_hans": "冰冻皮肤",
+    "en": "Refrigerate",
+    "ja": "フリーズスキン",
+    "ko": "프리즈스킨"
+  },
+  {
+    "id": 175,
+    "zh_hant": "甜幕",
+    "zh_hans": "甜幕",
+    "en": "Sweet Veil",
+    "ja": "スイートベール",
+    "ko": "스위트베일"
+  },
+  {
+    "id": 176,
+    "zh_hant": "戰鬥切換",
+    "zh_hans": "战斗切换",
+    "en": "Stance Change",
+    "ja": "バトルスイッチ",
+    "ko": "배틀스위치"
+  },
+  {
+    "id": 177,
+    "zh_hant": "疾風之翼",
+    "zh_hans": "疾风之翼",
+    "en": "Gale Wings",
+    "ja": "はやてのつばさ",
+    "ko": "질풍날개"
+  },
+  {
+    "id": 178,
+    "zh_hant": "超級發射器",
+    "zh_hans": "超级发射器",
+    "en": "Mega Launcher",
+    "ja": "メガランチャー",
+    "ko": "메가런처"
+  },
+  {
+    "id": 179,
+    "zh_hant": "草之毛皮",
+    "zh_hans": "草之毛皮",
+    "en": "Grass Pelt",
+    "ja": "くさのけがわ",
+    "ko": "풀모피"
+  },
+  {
+    "id": 180,
+    "zh_hant": "共生",
+    "zh_hans": "共生",
+    "en": "Symbiosis",
+    "ja": "きょうせい",
+    "ko": "공생"
+  },
+  {
+    "id": 181,
+    "zh_hant": "硬爪",
+    "zh_hans": "硬爪",
+    "en": "Tough Claws",
+    "ja": "かたいツメ",
+    "ko": "단단한발톱"
+  },
+  {
+    "id": 182,
+    "zh_hant": "妖精皮膚",
+    "zh_hans": "妖精皮肤",
+    "en": "Pixilate",
+    "ja": "フェアリースキン",
+    "ko": "페어리스킨"
+  },
+  {
+    "id": 183,
+    "zh_hant": "黏滑",
+    "zh_hans": "黏滑",
+    "en": "Gooey",
+    "ja": "ぬめぬめ",
+    "ko": "미끈미끈"
+  },
+  {
+    "id": 184,
+    "zh_hant": "飛行皮膚",
+    "zh_hans": "飞行皮肤",
+    "en": "Aerilate",
+    "ja": "スカイスキン",
+    "ko": "스카이스킨"
+  },
+  {
+    "id": 185,
+    "zh_hant": "親子愛",
+    "zh_hans": "亲子爱",
+    "en": "Parental Bond",
+    "ja": "おやこあい",
+    "ko": "부자유친"
+  },
+  {
+    "id": 186,
+    "zh_hant": "暗黑氣場",
+    "zh_hans": "暗黑气场",
+    "en": "Dark Aura",
+    "ja": "ダークオーラ",
+    "ko": "다크오라"
+  },
+  {
+    "id": 187,
+    "zh_hant": "妖精氣場",
+    "zh_hans": "妖精气场",
+    "en": "Fairy Aura",
+    "ja": "フェアリーオーラ",
+    "ko": "페어리오라"
+  },
+  {
+    "id": 188,
+    "zh_hant": "氣場破壞",
+    "zh_hans": "气场破坏",
+    "en": "Aura Break",
+    "ja": "オーラブレイク",
+    "ko": "오라브레이크"
+  },
+  {
+    "id": 189,
+    "zh_hant": "始源之海",
+    "zh_hans": "始源之海",
+    "en": "Primordial Sea",
+    "ja": "はじまりのうみ",
+    "ko": "시작의바다"
+  },
+  {
+    "id": 190,
+    "zh_hant": "終結之地",
+    "zh_hans": "终结之地",
+    "en": "Desolate Land",
+    "ja": "おわりのだいち",
+    "ko": "끝의대지"
+  },
+  {
+    "id": 191,
+    "zh_hant": "德爾塔氣流",
+    "zh_hans": "德尔塔气流",
+    "en": "Delta Stream",
+    "ja": "デルタストリーム",
+    "ko": "델타스트림"
+  },
+  {
+    "id": 192,
+    "zh_hant": "持久力",
+    "zh_hans": "持久力",
+    "en": "Stamina",
+    "ja": "じきゅうりょく",
+    "ko": "지구력"
+  },
+  {
+    "id": 193,
+    "zh_hant": "躍躍欲逃",
+    "zh_hans": "跃跃欲逃",
+    "en": "Wimp Out",
+    "ja": "にげごし",
+    "ko": "도망태세"
+  },
+  {
+    "id": 194,
+    "zh_hant": "危險迴避",
+    "zh_hans": "危险回避",
+    "en": "Emergency Exit",
+    "ja": "ききかいひ",
+    "ko": "위기회피"
+  },
+  {
+    "id": 195,
+    "zh_hant": "遇水凝固",
+    "zh_hans": "遇水凝固",
+    "en": "Water Compaction",
+    "ja": "みずがため",
+    "ko": "꾸덕꾸덕굳기"
+  },
+  {
+    "id": 196,
+    "zh_hant": "不仁不義",
+    "zh_hans": "不仁不义",
+    "en": "Merciless",
+    "ja": "ひとでなし",
+    "ko": "무도한행동"
+  },
+  {
+    "id": 197,
+    "zh_hant": "界限盾殼",
+    "zh_hans": "界限盾壳",
+    "en": "Shields Down",
+    "ja": "リミットシールド",
+    "ko": "리밋실드"
+  },
+  {
+    "id": 198,
+    "zh_hant": "監視",
+    "zh_hans": "蹲守",
+    "en": "Stakeout",
+    "ja": "はりこみ",
+    "ko": "잠복"
+  },
+  {
+    "id": 199,
+    "zh_hant": "水泡",
+    "zh_hans": "水泡",
+    "en": "Water Bubble",
+    "ja": "すいほう",
+    "ko": "수포"
+  },
+  {
+    "id": 200,
+    "zh_hant": "鋼能力者",
+    "zh_hans": "钢能力者",
+    "en": "Steelworker",
+    "ja": "はがねつかい",
+    "ko": "강철술사"
+  },
+  {
+    "id": 201,
+    "zh_hant": "怒火沖天",
+    "zh_hans": "怒火冲天",
+    "en": "Berserk",
+    "ja": "ぎゃくじょう",
+    "ko": "발끈"
+  },
+  {
+    "id": 202,
+    "zh_hant": "撥雪",
+    "zh_hans": "拨雪",
+    "en": "Slush Rush",
+    "ja": "ゆきかき",
+    "ko": "눈치우기"
+  },
+  {
+    "id": 203,
+    "zh_hant": "遠隔",
+    "zh_hans": "远隔",
+    "en": "Long Reach",
+    "ja": "えんかく",
+    "ko": "원격"
+  },
+  {
+    "id": 204,
+    "zh_hant": "濕潤之聲",
+    "zh_hans": "湿润之声",
+    "en": "Liquid Voice",
+    "ja": "うるおいボイス",
+    "ko": "촉촉보이스"
+  },
+  {
+    "id": 205,
+    "zh_hant": "先行治療",
+    "zh_hans": "先行治疗",
+    "en": "Triage",
+    "ja": "ヒーリングシフト",
+    "ko": "힐링시프트"
+  },
+  {
+    "id": 206,
+    "zh_hant": "電氣皮膚",
+    "zh_hans": "电气皮肤",
+    "en": "Galvanize",
+    "ja": "エレキスキン",
+    "ko": "일렉트릭스킨"
+  },
+  {
+    "id": 207,
+    "zh_hant": "衝浪之尾",
+    "zh_hans": "冲浪之尾",
+    "en": "Surge Surfer",
+    "ja": "サーフテール",
+    "ko": "서핑테일"
+  },
+  {
+    "id": 208,
+    "zh_hant": "魚群",
+    "zh_hans": "鱼群",
+    "en": "Schooling",
+    "ja": "ぎょぐん",
+    "ko": "어군"
+  },
+  {
+    "id": 209,
+    "zh_hant": "畫皮",
+    "zh_hans": "画皮",
+    "en": "Disguise",
+    "ja": "ばけのかわ",
+    "ko": "탈"
+  },
+  {
+    "id": 210,
+    "zh_hant": "牽絆變身",
+    "zh_hans": "牵绊变身",
+    "en": "Battle Bond",
+    "ja": "きずなへんげ",
+    "ko": "유대변화"
+  },
+  {
+    "id": 211,
+    "zh_hant": "群聚變形",
+    "zh_hans": "群聚变形",
+    "en": "Power Construct",
+    "ja": "スワームチェンジ",
+    "ko": "스웜체인지"
+  },
+  {
+    "id": 212,
+    "zh_hant": "腐蝕",
+    "zh_hans": "腐蚀",
+    "en": "Corrosion",
+    "ja": "ふしょく",
+    "ko": "부식"
+  },
+  {
+    "id": 213,
+    "zh_hant": "絕對睡眠",
+    "zh_hans": "绝对睡眠",
+    "en": "Comatose",
+    "ja": "ぜったいねむり",
+    "ko": "절대안깸"
+  },
+  {
+    "id": 214,
+    "zh_hant": "女王的威嚴",
+    "zh_hans": "女王的威严",
+    "en": "Queenly Majesty",
+    "ja": "じょおうのいげん",
+    "ko": "여왕의위엄"
+  },
+  {
+    "id": 215,
+    "zh_hant": "飛出的內在物",
+    "zh_hans": "飞出的内在物",
+    "en": "Innards Out",
+    "ja": "とびだすなかみ",
+    "ko": "내용물분출"
+  },
+  {
+    "id": 216,
+    "zh_hant": "舞者",
+    "zh_hans": "舞者",
+    "en": "Dancer",
+    "ja": "おどりこ",
+    "ko": "무희"
+  },
+  {
+    "id": 217,
+    "zh_hant": "蓄電池",
+    "zh_hans": "蓄电池",
+    "en": "Battery",
+    "ja": "バッテリー",
+    "ko": "배터리"
+  },
+  {
+    "id": 218,
+    "zh_hant": "毛茸茸",
+    "zh_hans": "毛茸茸",
+    "en": "Fluffy",
+    "ja": "もふもふ",
+    "ko": "복슬복슬"
+  },
+  {
+    "id": 219,
+    "zh_hant": "鮮艷之軀",
+    "zh_hans": "鲜艳之躯",
+    "en": "Dazzling",
+    "ja": "ビビッドボディ",
+    "ko": "비비드바디"
+  },
+  {
+    "id": 220,
+    "zh_hant": "魂心",
+    "zh_hans": "魂心",
+    "en": "Soul-Heart",
+    "ja": "ソウルハート",
+    "ko": "소울하트"
+  },
+  {
+    "id": 221,
+    "zh_hant": "捲髮",
+    "zh_hans": "卷发",
+    "en": "Tangling Hair",
+    "ja": "カーリーヘアー",
+    "ko": "컬리헤어"
+  },
+  {
+    "id": 222,
+    "zh_hant": "接球手",
+    "zh_hans": "接球手",
+    "en": "Receiver",
+    "ja": "レシーバー",
+    "ko": "리시버"
+  },
+  {
+    "id": 223,
+    "zh_hant": "化學之力",
+    "zh_hans": "化学之力",
+    "en": "Power of Alchemy",
+    "ja": "かがくのちから",
+    "ko": "과학의힘"
+  },
+  {
+    "id": 224,
+    "zh_hant": "異獸提升",
+    "zh_hans": "异兽提升",
+    "en": "Beast Boost",
+    "ja": "ビーストブースト",
+    "ko": "비스트부스트"
+  },
+  {
+    "id": 225,
+    "zh_hant": "ＡＲ系統",
+    "zh_hans": "ＡＲ系统",
+    "en": "RKS System",
+    "ja": "ＡＲシステム",
+    "ko": "AR시스템"
+  },
+  {
+    "id": 226,
+    "zh_hant": "電氣製造者",
+    "zh_hans": "电气制造者",
+    "en": "Electric Surge",
+    "ja": "エレキメイカー",
+    "ko": "일렉트릭메이커"
+  },
+  {
+    "id": 227,
+    "zh_hant": "精神製造者",
+    "zh_hans": "精神制造者",
+    "en": "Psychic Surge",
+    "ja": "サイコメイカー",
+    "ko": "사이코메이커"
+  },
+  {
+    "id": 228,
+    "zh_hant": "薄霧製造者",
+    "zh_hans": "薄雾制造者",
+    "en": "Misty Surge",
+    "ja": "ミストメイカー",
+    "ko": "미스트메이커"
+  },
+  {
+    "id": 229,
+    "zh_hant": "青草製造者",
+    "zh_hans": "青草制造者",
+    "en": "Grassy Surge",
+    "ja": "グラスメイカー",
+    "ko": "그래스메이커"
+  },
+  {
+    "id": 230,
+    "zh_hant": "金屬防護",
+    "zh_hans": "金属防护",
+    "en": "Full Metal Body",
+    "ja": "メタルプロテクト",
+    "ko": "메탈프로텍트"
+  },
+  {
+    "id": 231,
+    "zh_hant": "幻影防守",
+    "zh_hans": "幻影防守",
+    "en": "Shadow Shield",
+    "ja": "ファントムガード",
+    "ko": "스펙터가드"
+  },
+  {
+    "id": 232,
+    "zh_hant": "稜鏡裝甲",
+    "zh_hans": "棱镜装甲",
+    "en": "Prism Armor",
+    "ja": "プリズムアーマー",
+    "ko": "프리즘아머"
+  },
+  {
+    "id": 233,
+    "zh_hant": "腦核之力",
+    "zh_hans": "脑核之力",
+    "en": "Neuroforce",
+    "ja": "ブレインフォース",
+    "ko": "브레인포스"
+  },
+  {
+    "id": 234,
+    "zh_hant": "不撓之劍",
+    "zh_hans": "不挠之剑",
+    "en": "Intrepid Sword",
+    "ja": "ふとうのけん",
+    "ko": "불요의검"
+  },
+  {
+    "id": 235,
+    "zh_hant": "不屈之盾",
+    "zh_hans": "不屈之盾",
+    "en": "Dauntless Shield",
+    "ja": "ふくつのたて",
+    "ko": "불굴의방패"
+  },
+  {
+    "id": 236,
+    "zh_hant": "自由者",
+    "zh_hans": "自由者",
+    "en": "Libero",
+    "ja": "リベロ",
+    "ko": "리베로"
+  },
+  {
+    "id": 237,
+    "zh_hant": "撿球",
+    "zh_hans": "捡球",
+    "en": "Ball Fetch",
+    "ja": "たまひろい",
+    "ko": "볼줍기"
+  },
+  {
+    "id": 238,
+    "zh_hant": "棉絮",
+    "zh_hans": "棉絮",
+    "en": "Cotton Down",
+    "ja": "わたげ",
+    "ko": "솜털"
+  },
+  {
+    "id": 239,
+    "zh_hant": "螺旋尾鰭",
+    "zh_hans": "螺旋尾鳍",
+    "en": "Propeller Tail",
+    "ja": "スクリューおびれ",
+    "ko": "스크루지느러미"
+  },
+  {
+    "id": 240,
+    "zh_hant": "鏡甲",
+    "zh_hans": "镜甲",
+    "en": "Mirror Armor",
+    "ja": "ミラーアーマー",
+    "ko": "미러아머"
+  },
+  {
+    "id": 241,
+    "zh_hant": "一口飛彈",
+    "zh_hans": "一口导弹",
+    "en": "Gulp Missile",
+    "ja": "うのミサイル",
+    "ko": "그대로꿀꺽미사일"
+  },
+  {
+    "id": 242,
+    "zh_hant": "堅毅",
+    "zh_hans": "坚毅",
+    "en": "Stalwart",
+    "ja": "すじがねいり",
+    "ko": "굳건한신념"
+  },
+  {
+    "id": 243,
+    "zh_hant": "蒸汽機",
+    "zh_hans": "蒸汽机",
+    "en": "Steam Engine",
+    "ja": "じょうききかん",
+    "ko": "증기기관"
+  },
+  {
+    "id": 244,
+    "zh_hant": "龐克搖滾",
+    "zh_hans": "庞克摇滚",
+    "en": "Punk Rock",
+    "ja": "パンクロック",
+    "ko": "펑크록"
+  },
+  {
+    "id": 245,
+    "zh_hant": "吐沙",
+    "zh_hans": "吐沙",
+    "en": "Sand Spit",
+    "ja": "すなはき",
+    "ko": "모래뿜기"
+  },
+  {
+    "id": 246,
+    "zh_hant": "冰鱗粉",
+    "zh_hans": "冰鳞粉",
+    "en": "Ice Scales",
+    "ja": "こおりのりんぷん",
+    "ko": "얼음인분"
+  },
+  {
+    "id": 247,
+    "zh_hant": "熟成",
+    "zh_hans": "熟成",
+    "en": "Ripen",
+    "ja": "じゅくせい",
+    "ko": "숙성"
+  },
+  {
+    "id": 248,
+    "zh_hant": "結凍頭",
+    "zh_hans": "结冻头",
+    "en": "Ice Face",
+    "ja": "アイスフェイス",
+    "ko": "아이스페이스"
+  },
+  {
+    "id": 249,
+    "zh_hant": "能量點",
+    "zh_hans": "能量点",
+    "en": "Power Spot",
+    "ja": "パワースポット",
+    "ko": "파워스폿"
+  },
+  {
+    "id": 250,
+    "zh_hant": "擬態",
+    "zh_hans": "拟态",
+    "en": "Mimicry",
+    "ja": "ぎたい",
+    "ko": "의태"
+  },
+  {
+    "id": 251,
+    "zh_hant": "除障",
+    "zh_hans": "除障",
+    "en": "Screen Cleaner",
+    "ja": "バリアフリー",
+    "ko": "배리어프리"
+  },
+  {
+    "id": 252,
+    "zh_hant": "鋼之意志",
+    "zh_hans": "钢之意志",
+    "en": "Steely Spirit",
+    "ja": "はがねのせいしん",
+    "ko": "강철정신"
+  },
+  {
+    "id": 253,
+    "zh_hant": "滅亡之軀",
+    "zh_hans": "灭亡之躯",
+    "en": "Perish Body",
+    "ja": "ほろびのボディ",
+    "ko": "멸망의바디"
+  },
+  {
+    "id": 254,
+    "zh_hant": "遊魂",
+    "zh_hans": "游魂",
+    "en": "Wandering Spirit",
+    "ja": "さまようたましい",
+    "ko": "떠도는영혼"
+  },
+  {
+    "id": 255,
+    "zh_hant": "一猩一意",
+    "zh_hans": "一猩一意",
+    "en": "Gorilla Tactics",
+    "ja": "ごりむちゅう",
+    "ko": "무아지경"
+  },
+  {
+    "id": 256,
+    "zh_hant": "化學變化氣體",
+    "zh_hans": "化学变化气体",
+    "en": "Neutralizing Gas",
+    "ja": "かがくへんかガス",
+    "ko": "화학변화가스"
+  },
+  {
+    "id": 257,
+    "zh_hant": "粉彩護幕",
+    "zh_hans": "粉彩护幕",
+    "en": "Pastel Veil",
+    "ja": "パステルベール",
+    "ko": "파스텔베일"
+  },
+  {
+    "id": 258,
+    "zh_hant": "飽了又餓",
+    "zh_hans": "饱了又饿",
+    "en": "Hunger Switch",
+    "ja": "はらぺこスイッチ",
+    "ko": "꼬르륵스위치"
+  },
+  {
+    "id": 259,
+    "zh_hant": "速擊",
+    "zh_hans": "速击",
+    "en": "Quick Draw",
+    "ja": "クイックドロウ",
+    "ko": "퀵드로"
+  },
+  {
+    "id": 260,
+    "zh_hant": "無形拳",
+    "zh_hans": "无形拳",
+    "en": "Unseen Fist",
+    "ja": "ふかしのこぶし",
+    "ko": "보이지않는주먹"
+  },
+  {
+    "id": 261,
+    "zh_hant": "怪藥",
+    "zh_hans": "怪药",
+    "en": "Curious Medicine",
+    "ja": "きみょうなくすり",
+    "ko": "기묘한약"
+  },
+  {
+    "id": 262,
+    "zh_hant": "電晶體",
+    "zh_hans": "电晶体",
+    "en": "Transistor",
+    "ja": "トランジスタ",
+    "ko": "트랜지스터"
+  },
+  {
+    "id": 263,
+    "zh_hant": "龍顎",
+    "zh_hans": "龙颚",
+    "en": "Dragon’s Maw",
+    "ja": "りゅうのあぎと",
+    "ko": "용의턱"
+  },
+  {
+    "id": 264,
+    "zh_hant": "蒼白嘶鳴",
+    "zh_hans": "苍白嘶鸣",
+    "en": "Chilling Neigh",
+    "ja": "しろのいななき",
+    "ko": "백의울음"
+  },
+  {
+    "id": 265,
+    "zh_hant": "漆黑嘶鳴",
+    "zh_hans": "漆黑嘶鸣",
+    "en": "Grim Neigh",
+    "ja": "くろのいななき",
+    "ko": "흑의울음"
+  },
+  {
+    "id": 266,
+    "zh_hant": "人馬一體",
+    "zh_hans": "人马一体",
+    "en": "As One",
+    "ja": "じんばいったい",
+    "ko": "혼연일체"
+  },
+  {
+    "id": 267,
+    "zh_hant": "人馬一體",
+    "zh_hans": "人马一体",
+    "en": "As One",
+    "ja": "じんばいったい",
+    "ko": "혼연일체"
+  },
+  {
+    "id": 268,
+    "zh_hant": "甩不掉的氣味",
+    "zh_hans": "甩不掉的气味",
+    "en": "Lingering Aroma",
+    "ja": "とれないにおい",
+    "ko": "가시지않는향기"
+  },
+  {
+    "id": 269,
+    "zh_hant": "掉出種子",
+    "zh_hans": "掉出种子",
+    "en": "Seed Sower",
+    "ja": "こぼれダネ",
+    "ko": "넘치는씨"
+  },
+  {
+    "id": 270,
+    "zh_hant": "熱交換",
+    "zh_hans": "热交换",
+    "en": "Thermal Exchange",
+    "ja": "ねつこうかん",
+    "ko": "열교환"
+  },
+  {
+    "id": 271,
+    "zh_hant": "憤怒甲殼",
+    "zh_hans": "愤怒甲壳",
+    "en": "Anger Shell",
+    "ja": "いかりのこうら",
+    "ko": "분노의껍질"
+  },
+  {
+    "id": 272,
+    "zh_hant": "潔淨之鹽",
+    "zh_hans": "洁净之盐",
+    "en": "Purifying Salt",
+    "ja": "きよめのしお",
+    "ko": "정화의소금"
+  },
+  {
+    "id": 273,
+    "zh_hant": "焦香之軀",
+    "zh_hans": "焦香之躯",
+    "en": "Well-Baked Body",
+    "ja": "こんがりボディ",
+    "ko": "노릇노릇바디"
+  },
+  {
+    "id": 274,
+    "zh_hant": "乘風",
+    "zh_hans": "乘风",
+    "en": "Wind Rider",
+    "ja": "かぜのり",
+    "ko": "바람타기"
+  },
+  {
+    "id": 275,
+    "zh_hant": "看門犬",
+    "zh_hans": "看门犬",
+    "en": "Guard Dog",
+    "ja": "ばんけん",
+    "ko": "파수견"
+  },
+  {
+    "id": 276,
+    "zh_hant": "搬岩",
+    "zh_hans": "搬岩",
+    "en": "Rocky Payload",
+    "ja": "いわはこび",
+    "ko": "바위나르기"
+  },
+  {
+    "id": 277,
+    "zh_hant": "風力發電",
+    "zh_hans": "风力发电",
+    "en": "Wind Power",
+    "ja": "ふうりょくでんき",
+    "ko": "풍력발전"
+  },
+  {
+    "id": 278,
+    "zh_hant": "全能變身",
+    "zh_hans": "全能变身",
+    "en": "Zero to Hero",
+    "ja": "マイティチェンジ",
+    "ko": "마이티체인지"
+  },
+  {
+    "id": 279,
+    "zh_hant": "發號施令",
+    "zh_hans": "发号施令",
+    "en": "Commander",
+    "ja": "しれいとう",
+    "ko": "사령탑"
+  },
+  {
+    "id": 280,
+    "zh_hant": "電力轉換",
+    "zh_hans": "电力转换",
+    "en": "Electromorphosis",
+    "ja": "でんきにかえる",
+    "ko": "전기로바꾸기"
+  },
+  {
+    "id": 281,
+    "zh_hant": "古代活性",
+    "zh_hans": "古代活性",
+    "en": "Protosynthesis",
+    "ja": "こだいかっせい",
+    "ko": "고대활성"
+  },
+  {
+    "id": 282,
+    "zh_hant": "夸克充能",
+    "zh_hans": "夸克充能",
+    "en": "Quark Drive",
+    "ja": "クォークチャージ",
+    "ko": "쿼크차지"
+  },
+  {
+    "id": 283,
+    "zh_hant": "黃金之軀",
+    "zh_hans": "黄金之躯",
+    "en": "Good as Gold",
+    "ja": "おうごんのからだ",
+    "ko": "황금몸"
+  },
+  {
+    "id": 284,
+    "zh_hant": "災禍之鼎",
+    "zh_hans": "灾祸之鼎",
+    "en": "Vessel of Ruin",
+    "ja": "わざわいのうつわ",
+    "ko": "재앙의그릇"
+  },
+  {
+    "id": 285,
+    "zh_hant": "災禍之劍",
+    "zh_hans": "灾祸之剑",
+    "en": "Sword of Ruin",
+    "ja": "わざわいのつるぎ",
+    "ko": "재앙의검"
+  },
+  {
+    "id": 286,
+    "zh_hant": "災禍之簡",
+    "zh_hans": "灾祸之简",
+    "en": "Tablets of Ruin",
+    "ja": "わざわいのおふだ",
+    "ko": "재앙의목간"
+  },
+  {
+    "id": 287,
+    "zh_hant": "災禍之玉",
+    "zh_hans": "灾祸之玉",
+    "en": "Beads of Ruin",
+    "ja": "わざわいのたま",
+    "ko": "재앙의구슬"
+  },
+  {
+    "id": 288,
+    "zh_hant": "緋紅脈動",
+    "zh_hans": "绯红脉动",
+    "en": "Orichalcum Pulse",
+    "ja": "ひひいろのこどう",
+    "ko": "진홍빛고동"
+  },
+  {
+    "id": 289,
+    "zh_hant": "強子引擎",
+    "zh_hans": "强子引擎",
+    "en": "Hadron Engine",
+    "ja": "ハドロンエンジン",
+    "ko": "하드론엔진"
+  },
+  {
+    "id": 290,
+    "zh_hant": "跟風",
+    "zh_hans": "跟风",
+    "en": "Opportunist",
+    "ja": "びんじょう",
+    "ko": "편승"
+  },
+  {
+    "id": 291,
+    "zh_hant": "反芻",
+    "zh_hans": "反刍",
+    "en": "Cud Chew",
+    "ja": "はんすう",
+    "ko": "되새김질"
+  },
+  {
+    "id": 292,
+    "zh_hant": "鋒銳",
+    "zh_hans": "锋锐",
+    "en": "Sharpness",
+    "ja": "きれあじ",
+    "ko": "예리함"
+  },
+  {
+    "id": 293,
+    "zh_hant": "大將",
+    "zh_hans": "大将",
+    "en": "Supreme Overlord",
+    "ja": "そうだいしょう",
+    "ko": "총대장"
+  },
+  {
+    "id": 294,
+    "zh_hant": "同台共演",
+    "zh_hans": "同台共演",
+    "en": "Costar",
+    "ja": "きょうえん",
+    "ko": "협연"
+  },
+  {
+    "id": 295,
+    "zh_hant": "毒滿地",
+    "zh_hans": "毒满地",
+    "en": "Toxic Debris",
+    "ja": "どくげしょう",
+    "ko": "독치장"
+  },
+  {
+    "id": 296,
+    "zh_hant": "尾甲",
+    "zh_hans": "尾甲",
+    "en": "Armor Tail",
+    "ja": "テイルアーマー",
+    "ko": "테일아머"
+  },
+  {
+    "id": 297,
+    "zh_hant": "食土",
+    "zh_hans": "食土",
+    "en": "Earth Eater",
+    "ja": "どしょく",
+    "ko": "흙먹기"
+  },
+  {
+    "id": 298,
+    "zh_hant": "菌絲之力",
+    "zh_hans": "菌丝之力",
+    "en": "Mycelium Might",
+    "ja": "きんしのちから",
+    "ko": "균사의힘"
+  },
+  {
+    "id": 299,
+    "zh_hant": "心眼",
+    "zh_hans": "心眼",
+    "en": "Mind’s Eye",
+    "ja": "しんがん",
+    "ko": "심안"
+  },
+  {
+    "id": 300,
+    "zh_hant": "甘露之蜜",
+    "zh_hans": "甘露之蜜",
+    "en": "Supersweet Syrup",
+    "ja": "かんろなミツ",
+    "ko": "감미로운꿀"
+  },
+  {
+    "id": 301,
+    "zh_hant": "款待",
+    "zh_hans": "款待",
+    "en": "Hospitality",
+    "ja": "おもてなし",
+    "ko": "대접"
+  },
+  {
+    "id": 302,
+    "zh_hant": "毒鎖鏈",
+    "zh_hans": "毒锁链",
+    "en": "Toxic Chain",
+    "ja": "どくのくさり",
+    "ko": "독사슬"
+  },
+  {
+    "id": 303,
+    "zh_hant": "面影輝映",
+    "zh_hans": "面影辉映",
+    "en": "Embody Aspect",
+    "ja": "おもかげやどし",
+    "ko": "초상투영"
+  },
+  {
+    "id": 304,
+    "zh_hant": "太晶變形",
+    "zh_hans": "太晶变形",
+    "en": "Tera Shift",
+    "ja": "テラスチェンジ",
+    "ko": "테라체인지"
+  },
+  {
+    "id": 305,
+    "zh_hant": "太晶甲殼",
+    "zh_hans": "太晶甲壳",
+    "en": "Tera Shell",
+    "ja": "テラスシェル",
+    "ko": "테라셸"
+  },
+  {
+    "id": 306,
+    "zh_hant": "歸零化境",
+    "zh_hans": "归零化境",
+    "en": "Teraform Zero",
+    "ja": "ゼロフォーミング",
+    "ko": "제로포밍"
+  },
+  {
+    "id": 307,
+    "zh_hant": "毒傀儡",
+    "zh_hans": "毒傀儡",
+    "en": "Poison Puppeteer",
+    "ja": "どくくぐつ",
+    "ko": "독조종"
+  },
+  {
+    "id": 308,
+    "zh_hant": "貫穿鑽",
+    "zh_hans": "贯穿钻",
+    "en": "Piercing Drill",
+    "ja": "かんつうドリル",
+    "ko": "관통드릴"
+  },
+  {
+    "id": 309,
+    "zh_hant": "龍皮膚",
+    "zh_hans": "龙皮肤",
+    "en": "Dragonize",
+    "ja": "ドラゴンスキン",
+    "ko": "드래곤스킨"
+  },
+  {
+    "id": 310,
+    "zh_hant": "超級日光",
+    "zh_hans": "超级日光",
+    "en": "Mega Sol",
+    "ja": "メガソーラー",
+    "ko": "메가솔라"
+  },
+  {
+    "id": 311,
+    "zh_hant": "辣椒噴發",
+    "zh_hans": "辣椒喷发",
+    "en": "Spicy Spray",
+    "ja": "とびだすハバネロ",
+    "ko": "하바네로분출"
+  },
+  {
+    "id": 312,
+    "zh_hant": "鰻鰻高升",
+    "zh_hans": "鳗鳗高升",
+    "en": "Eelevate",
+    "ja": "うなぎのぼり",
+    "ko": "천정부지"
+  },
+  {
+    "id": 313,
+    "zh_hant": "火焰鬃毛",
+    "zh_hans": "火焰鬃毛",
+    "en": "Fire Mane",
+    "ja": "ほのおのたてがみ",
+    "ko": "불꽃의갈기"
+  },
+  {
+    "id": 314,
+    "zh_hant": "波導防護",
+    "zh_hans": "波导防护",
+    "en": "Aura Guard",
+    "ja": "はどうのぼうご",
+    "ko": "파동의방호"
+  },
+  {
+    "id": 315,
+    "zh_hant": "Special Order",
+    "zh_hans": "Special Order",
+    "en": "Special Order",
+    "ja": "Special Order",
+    "ko": "Special Order"
+  }
+]

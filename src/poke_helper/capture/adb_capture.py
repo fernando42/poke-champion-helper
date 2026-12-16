@@ -7,6 +7,7 @@ decodes on PC with PyAV at a target sampling rate (default 2 FPS).
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import threading
@@ -48,6 +49,29 @@ def list_adb_devices(adb_path: str | None = None) -> list[dict[str, str]]:
                     info[k] = v
             devices.append(info)
     return devices
+
+
+def get_installed_game_version(
+    package: str = "jp.pokemon.pokemonchampions",
+    serial: str | None = None,
+    adb_path: str | None = None,
+) -> dict[str, str] | None:
+    """Read installed Android package versionName and versionCode via ADB (read-only, < 60ms)."""
+    try:
+        adb = resolve_adb_binary(adb_path)
+        cmd = [adb] + (["-s", serial] if serial else []) + ["shell", "dumpsys", "package", package]
+        out = subprocess.check_output(cmd, text=True, timeout=6, stderr=subprocess.DEVNULL)
+    except Exception:
+        return None
+    m_name = re.search(r"versionName=([^\s]+)", out)
+    m_code = re.search(r"versionCode=(\d+)", out)
+    if not m_name:
+        return None
+    return {
+        "package": package,
+        "version_name": m_name.group(1),
+        "version_code": m_code.group(1) if m_code else "",
+    }
 
 
 def capture_single_screenshot(serial: str | None = None, adb_path: str | None = None) -> np.ndarray:
