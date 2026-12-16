@@ -10,18 +10,21 @@ from typing import Any
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from poke_helper.assistant.damage_calc import calculate_damage, reverse_infer_offense
 from poke_helper.capture.adb_capture import capture_single_screenshot, get_installed_game_version, list_adb_devices
 from poke_helper.capture.meta_sync import sync_pdetail_from_device
+from poke_helper.config import get_settings, load_project_env
 from poke_helper.data.catalog_builder import build_structured_catalog, read_catalog_meta, save_catalog_game_version
 from poke_helper.pipeline import BattlePipeline
 from poke_helper.state.storage import export_session_markdown
+from poke_helper.state.team_store import UserTeam, parse_showdown_paste
 from poke_helper.vision.hp_bar import estimate_hp_percent
 from poke_helper.vision.roi import RoiProfile, crop_norm, save_roi_profile
+from poke_helper.vision.team_ocr import parse_team_image
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -48,6 +51,13 @@ class ManualEventRequest(BaseModel):
     note: str | None = None
 
 
+class ShowdownPasteRequest(BaseModel):
+    text: str
+    team_name: str = "Showdown 導入隊伍"
+    format: str = "doubles"
+    activate: bool = True
+
+
 class DamageCalcRequest(BaseModel):
     attacker: str
     defender: str
@@ -63,11 +73,21 @@ class DamageCalcRequest(BaseModel):
 
 
 def create_app(
-    db_path: str | Path = "data/battles.db",
-    meta_dir: str | Path = "data/meta_cache",
+    db_path: str | Path | None = None,
+    meta_dir: str | Path | None = None,
     roi_path: str | Path | None = None,
+    teams_path: str | Path | None = None,
+    llm_config_path: str | Path | None = None,
 ) -> FastAPI:
-    pipeline = BattlePipeline(db_path=db_path, meta_dir=meta_dir, roi_path=roi_path)
+    load_project_env()
+    settings = get_settings()
+    pipeline = BattlePipeline(
+        db_path=db_path if db_path is not None else settings.db_path,
+        meta_dir=meta_dir if meta_dir is not None else settings.meta_dir,
+        roi_path=roi_path if roi_path is not None else settings.roi_path,
+        teams_path=teams_path if teams_path is not None else settings.teams_path,
+        llm_config_path=llm_config_path if llm_config_path is not None else settings.llm_config_path,
+    )
     ws_clients: set[WebSocket] = set()
     main_loop: asyncio.AbstractEventLoop | None = None
 
@@ -119,6 +139,7 @@ def create_app(
             "moves": [m.label(use_lang) for m in pipeline.db.moves],
             "items": [i.label(use_lang) for i in pipeline.db.items],
             "abilities": [a.label(use_lang) for a in pipeline.db.abilities],
+            "natures": [n.label(use_lang) for n in pipeline.db.natures],
         }
 
     @app.post("/api/settings/language")
@@ -128,7 +149,7 @@ def create_app(
     @app.get("/api/catalog/health")
     async def get_catalog_health(serial: str | None = None) -> dict[str, Any]:
         meta = read_catalog_meta()
-        device_ver = get_installed_game_version(serial=serial)
+        device_ver = get_installed_game_version(serial=serial or get_settings().adb_serial)
         recorded_ver = meta.get("game_version")
         version_changed = bool(
             device_ver
@@ -147,7 +168,7 @@ def create_app(
 
     @app.post("/api/catalog/update")
     async def update_catalog_endpoint(serial: str | None = None) -> dict[str, Any]:
-        device_ver = get_installed_game_version(serial=serial)
+        device_ver = get_installed_game_version(serial=serial or get_settings().adb_serial)
         try:
             counts = build_structured_catalog("data/catalog", game_version=device_ver)
             reloaded = pipeline.reload_catalog()
@@ -157,7 +178,7 @@ def create_app(
 
     @app.post("/api/catalog/ack_version")
     async def ack_game_version(serial: str | None = None) -> dict[str, Any]:
-        device_ver = get_installed_game_version(serial=serial)
+        device_ver = get_installed_game_version(serial=serial or get_settings().adb_serial)
         if not device_ver:
             raise HTTPException(status_code=400, detail="未檢測到已連接手機上的遊戲版本")
         meta = save_catalog_game_version(device_ver)
@@ -168,7 +189,7 @@ def create_app(
     async def start_capture(req: StartCaptureRequest) -> dict[str, Any]:
         if req.mode == "adb":
             pipeline.start_adb(
-                serial=req.serial,
+                serial=req.serial or get_settings().adb_serial,
                 size=req.size,
                 fps=req.fps,
                 enable_live_subtitle_ocr=req.enable_live_subtitle_ocr,
@@ -208,7 +229,7 @@ def create_app(
     @app.post("/api/meta/sync")
     async def sync_meta(serial: str | None = None) -> dict[str, Any]:
         try:
-            synced = sync_pdetail_from_device(pipeline.meta.cache_dir, serial=serial)
+            synced = sync_pdetail_from_device(pipeline.meta.cache_dir, serial=serial or get_settings().adb_serial)
             count = pipeline.meta.reload()
             pipeline._notify()
             return {"synced_files": [p.name for p in synced], "entry_count": count}
@@ -311,7 +332,7 @@ def create_app(
     @app.post("/api/roi/grab_adb")
     async def grab_adb_for_roi(serial: str | None = None) -> dict[str, Any]:
         try:
-            img = capture_single_screenshot(serial=serial)
+            img = capture_single_screenshot(serial=serial or get_settings().adb_serial)
         except Exception as exc:
             raise HTTPException(status_code=500, detail=str(exc))
         res = _inspect_image_with_profile(img, pipeline)
@@ -319,6 +340,160 @@ def create_app(
         if ok:
             res["image_data_url"] = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
         return res
+
+    # ------------------------------------------------------------------
+    # User Team Roster & 2-Page OCR Importer
+    # ------------------------------------------------------------------
+    @app.get("/api/teams")
+    async def list_teams() -> dict[str, Any]:
+        return {
+            "active_team_id": pipeline.team_store.active_team_id,
+            "teams": [t.model_dump(by_alias=True) for t in pipeline.team_store.list_teams()],
+        }
+
+    @app.post("/api/teams")
+    async def upsert_team(payload: dict[str, Any]) -> dict[str, Any]:
+        activate = bool(payload.pop("activate", False))
+        team = UserTeam.model_validate(payload)
+        saved = pipeline.team_store.upsert_team(team, activate=activate)
+        if pipeline.team_store.active_team_id == saved.team_id:
+            pipeline.bind_active_team()
+        else:
+            pipeline._notify()
+        return {"active_team_id": pipeline.team_store.active_team_id, "team": saved.model_dump(by_alias=True)}
+
+    @app.delete("/api/teams/{team_id}")
+    async def delete_team(team_id: str) -> dict[str, Any]:
+        ok = pipeline.team_store.delete_team(team_id)
+        if not ok:
+            raise HTTPException(status_code=404, detail="Team not found")
+        pipeline.bind_active_team()
+        return {"deleted": team_id, "active_team_id": pipeline.team_store.active_team_id}
+
+    @app.post("/api/teams/{team_id}/activate")
+    async def activate_team(team_id: str) -> dict[str, Any]:
+        try:
+            team = pipeline.team_store.set_active_team(team_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="Team not found")
+        pipeline.bind_active_team()
+        return {"active_team_id": pipeline.team_store.active_team_id, "team": team.model_dump(by_alias=True) if team else None}
+
+    @app.post("/api/teams/import_paste")
+    async def import_showdown_paste(req: ShowdownPasteRequest) -> dict[str, Any]:
+        fmt = "singles" if req.format == "singles" else "doubles"
+        team = parse_showdown_paste(req.text, db=pipeline.db, team_name=req.team_name, battle_format=fmt)
+        saved = pipeline.team_store.upsert_team(team, activate=req.activate)
+        if pipeline.team_store.active_team_id == saved.team_id:
+            pipeline.bind_active_team()
+        return {"active_team_id": pipeline.team_store.active_team_id, "team": saved.model_dump(by_alias=True)}
+
+    @app.post("/api/teams/ocr/upload")
+    async def import_team_from_image(
+        file: UploadFile = File(...),
+        team_id: str | None = Form(default=None),
+        team_name: str = Form(default="識圖錄入隊伍"),
+        battle_format: str = Form(default="doubles"),
+    ) -> dict[str, Any]:
+        raw = await file.read()
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise HTTPException(status_code=400, detail="無效的圖片格式")
+        base_team = pipeline.team_store.get_team(team_id) if team_id else None
+        fmt = "singles" if battle_format == "singles" else "doubles"
+        try:
+            page_type, parsed_team = parse_team_image(
+                img,
+                ocr=pipeline.parser.ocr,
+                base_team=base_team,
+                team_name=team_name,
+                battle_format=fmt,
+                db=pipeline.db,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        saved = pipeline.team_store.upsert_team(parsed_team, activate=True)
+        pipeline.bind_active_team()
+        return {
+            "page_type": page_type,
+            "active_team_id": pipeline.team_store.active_team_id,
+            "team": saved.model_dump(by_alias=True),
+        }
+
+    @app.post("/api/teams/ocr/grab_adb")
+    async def import_team_from_adb(
+        team_id: str | None = None,
+        team_name: str = "識圖錄入隊伍",
+        battle_format: str = "doubles",
+        serial: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            img = capture_single_screenshot(serial=serial or get_settings().adb_serial)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
+        base_team = pipeline.team_store.get_team(team_id) if team_id else None
+        fmt = "singles" if battle_format == "singles" else "doubles"
+        try:
+            page_type, parsed_team = parse_team_image(
+                img,
+                ocr=pipeline.parser.ocr,
+                base_team=base_team,
+                team_name=team_name,
+                battle_format=fmt,
+                db=pipeline.db,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        saved = pipeline.team_store.upsert_team(parsed_team, activate=True)
+        pipeline.bind_active_team()
+        return {
+            "page_type": page_type,
+            "active_team_id": pipeline.team_store.active_team_id,
+            "team": saved.model_dump(by_alias=True),
+        }
+
+    # ------------------------------------------------------------------
+    # Configurable OpenAI-Compatible AI Coach & MCP Info
+    # ------------------------------------------------------------------
+    @app.get("/api/llm/config")
+    async def get_llm_config() -> dict[str, Any]:
+        return pipeline.llm_coach.config.masked_dict()
+
+    @app.post("/api/llm/config")
+    async def update_llm_config(payload: dict[str, Any]) -> dict[str, Any]:
+        cfg = pipeline.llm_coach.save_config(payload)
+        pipeline._notify()
+        return cfg.masked_dict()
+
+    @app.post("/api/llm/advise")
+    async def trigger_llm_advise() -> dict[str, Any]:
+        return await asyncio.to_thread(pipeline.trigger_ai_advice_sync)
+
+    @app.get("/api/mcp/info")
+    async def get_mcp_info() -> dict[str, Any]:
+        import sys
+
+        s = get_settings()
+        root = str(Path.cwd())
+        py_exe = sys.executable
+        connect_host = "127.0.0.1" if s.mcp_host == "0.0.0.0" else s.mcp_host
+        return {
+            "bind_host": s.mcp_host,
+            "stdio_command": py_exe,
+            "stdio_args": ["-m", "poke_helper.cli", "mcp", "--transport", "stdio"],
+            "http_command": f'"{py_exe}" -m poke_helper.cli mcp --transport streamable-http --host {s.mcp_host} --port {s.mcp_port}',
+            "http_url": f"http://{connect_host}:{s.mcp_port}/mcp",
+            "claude_desktop_snippet": {
+                "mcpServers": {
+                    "poke-champion-helper": {
+                        "command": py_exe,
+                        "args": ["-m", "poke_helper.cli", "mcp", "--transport", "stdio"],
+                        "cwd": root,
+                    }
+                }
+            },
+        }
 
     @app.websocket("/ws/live")
     async def ws_live(websocket: WebSocket) -> None:

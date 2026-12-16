@@ -54,6 +54,9 @@ class PokemonBattleState(BaseModel):
     ability: str | None = None
     moves: list[RevealedMove] = Field(default_factory=list)
     stat_stages: dict[str, int] = Field(default_factory=dict)
+    exact_stats: dict[str, int] = Field(default_factory=dict)
+    nature: str | None = None
+    notes: str = ""
 
     def record_move(self, move_name: str, pp_max: int | None = None, increment_used: bool = True) -> None:
         for mv in self.moves:

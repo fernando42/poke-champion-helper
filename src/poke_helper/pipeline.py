@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from poke_helper.assistant.advisor import BattleAdvisor
+from poke_helper.assistant.llm_advisor import OpenAIMcpCoach
 from poke_helper.assistant.meta_stats import MetaStatsStore
 from poke_helper.assistant.pokedex_data import PokedexDB, get_pokedex_db
 from poke_helper.capture.adb_capture import AdbStreamCapture
@@ -15,8 +16,11 @@ from poke_helper.capture.base import FrameSource
 from poke_helper.capture.meta_sync import sync_pdetail_from_device
 from poke_helper.capture.replay_capture import ReplayCapture
 from poke_helper.capture.window_capture import WindowCapture
+from poke_helper.config import get_settings
+from poke_helper.mcp_server import ToolContext
 from poke_helper.state.battle_tracker import BattleTracker
 from poke_helper.state.storage import BattleStorage
+from poke_helper.state.team_store import TeamStore
 from poke_helper.vision.frame_parser import FrameParser
 from poke_helper.vision.roi import RoiProfile, default_roi_profile_path, load_roi_profile
 from poke_helper.vision.scene_classifier import SceneType
@@ -30,15 +34,24 @@ class BattlePipeline:
         db_path: str | Path = "data/battles.db",
         meta_dir: str | Path = "data/meta_cache",
         roi_path: str | Path | None = None,
+        teams_path: str | Path = "data/teams.json",
+        llm_config_path: str | Path | None = None,
     ) -> None:
         self.db: PokedexDB = get_pokedex_db()
         self.roi_path = Path(roi_path) if roi_path else default_roi_profile_path()
         self.profile: RoiProfile = load_roi_profile(self.roi_path)
         self.meta = MetaStatsStore(cache_dir=meta_dir, db=self.db)
         self.storage = BattleStorage(db_path=db_path)
+        self.team_store = TeamStore(path=teams_path, db=self.db)
         self.parser = FrameParser(profile=self.profile, db=self.db)
-        self.tracker = BattleTracker(db=self.db)
+        self.tracker = BattleTracker(db=self.db, team_store=self.team_store)
         self.advisor = BattleAdvisor(db=self.db, meta=self.meta)
+        self.llm_coach = OpenAIMcpCoach(config_path=llm_config_path)
+
+        # Bind currently active user team immediately if configured
+        active_team = self.team_store.get_active_team()
+        if active_team:
+            self.tracker.apply_user_team(active_team)
 
         self._lock = threading.RLock()
         self._source: FrameSource | None = None
@@ -50,7 +63,10 @@ class BattlePipeline:
         self._adb_serial: str | None = None
         self._last_meta_sync_ts: float = 0.0
         self._meta_sync_busy: bool = False
-        self.display_lang: str = "zh-Hant"
+        self._ai_busy: bool = False
+        self._latest_ai_advice: dict[str, Any] | None = None
+        self._last_ai_trigger_key: str = ""
+        self.display_lang: str = get_settings().lang
         self._listeners: list[Callable[[dict[str, Any]], None]] = []
 
     def add_listener(self, cb: Callable[[dict[str, Any]], None]) -> None:
@@ -75,8 +91,77 @@ class BattlePipeline:
             self._notify()
         return self.snapshot()
 
+    def tool_context(self) -> ToolContext:
+        return ToolContext(
+            db=self.db,
+            meta=self.meta,
+            team_store=self.team_store,
+            storage=self.storage,
+            api_url=get_settings().api_url,
+            pipeline=self,
+        )
+
+    def bind_active_team(self) -> None:
+        with self._lock:
+            active = self.team_store.get_active_team()
+            if active:
+                self.tracker.apply_user_team(active)
+        self._notify()
+
+    def trigger_ai_advice_async(self, force: bool = False) -> bool:
+        """Run OpenAI-compatible MCP coach in a background thread without blocking video/OCR."""
+        if not self.llm_coach.config.enabled:
+            return False
+        with self._lock:
+            if self._ai_busy:
+                return False
+            sess = self.tracker.session
+            trig_key = f"{sess.session_id}|{sess.phase}|{sess.turn}"
+            if not force and trig_key == self._last_ai_trigger_key:
+                return False
+            self._last_ai_trigger_key = trig_key
+            self._ai_busy = True
+            lang = self.display_lang
+            turn = sess.turn
+            phase = sess.phase
+        self._notify()
+
+        def _worker() -> None:
+            try:
+                res = self.llm_coach.advise(self.tool_context(), lang=lang, turn=turn, phase=phase)
+                with self._lock:
+                    self._latest_ai_advice = res.to_dict()
+            finally:
+                with self._lock:
+                    self._ai_busy = False
+                self._notify()
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return True
+
+    def trigger_ai_advice_sync(self) -> dict[str, Any]:
+        """Run OpenAI-compatible MCP coach synchronously (for manual button / API call)."""
+        with self._lock:
+            self._ai_busy = True
+            lang = self.display_lang
+            turn = self.tracker.session.turn
+            phase = self.tracker.session.phase
+        self._notify()
+        try:
+            res = self.llm_coach.advise(self.tool_context(), lang=lang, turn=turn, phase=phase)
+            out = res.to_dict()
+            with self._lock:
+                self._latest_ai_advice = out
+                self._last_ai_trigger_key = f"{self.tracker.session.session_id}|{phase}|{turn}"
+            return out
+        finally:
+            with self._lock:
+                self._ai_busy = False
+            self._notify()
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
+            active_team = self.team_store.get_team(self.tracker.bound_team_id) or self.team_store.get_active_team()
             return {
                 "running": self._running,
                 "mode": self._mode,
@@ -88,6 +173,17 @@ class BattlePipeline:
                 "metrics": self.parser.metrics.to_dict(),
                 "meta_files": self.meta.loaded_files,
                 "meta_entries": self.meta.entry_count,
+                "active_team": {
+                    "team_id": active_team.team_id,
+                    "name": active_team.name,
+                    "format": active_team.format,
+                    "member_count": len(active_team.members),
+                } if active_team else None,
+                "teams_count": len(self.team_store.teams),
+                "llm_enabled": self.llm_coach.config.enabled,
+                "llm_auto": self.llm_coach.config.auto_advise_realtime,
+                "ai_busy": self._ai_busy,
+                "ai_advice": self._latest_ai_advice,
             }
 
     def reset_session(self) -> dict[str, Any]:
@@ -98,6 +194,8 @@ class BattlePipeline:
             self.tracker.reset()
             self._last_scene = "unknown"
             self._last_error = None
+            self._latest_ai_advice = None
+            self._last_ai_trigger_key = ""
         self._notify()
         return self.snapshot()
 
@@ -204,8 +302,22 @@ class BattlePipeline:
                         new_events = self.tracker.ingest(obs)
                         is_adb = self._mode.startswith("adb:")
                         should_broadcast = bool(new_events) or obs.ocr_triggered or (frame.frame_index % 4 == 0)
+                        ready_for_ai = (
+                            self.llm_coach.config.enabled
+                            and self.llm_coach.config.auto_advise_realtime
+                            and (
+                                (obs.scene == SceneType.TEAM_PREVIEW and bool(obs.player_team_preview))
+                                or (
+                                    obs.scene == SceneType.COMMAND_SELECT
+                                    and bool(self.tracker.session.player_actives)
+                                    and bool(self.tracker.session.opponent_actives)
+                                )
+                            )
+                        )
                     if is_adb:
                         self._try_auto_sync_meta_async()
+                    if ready_for_ai:
+                        self.trigger_ai_advice_async(force=False)
                     if should_broadcast:
                         self._notify()
         except Exception as exc:

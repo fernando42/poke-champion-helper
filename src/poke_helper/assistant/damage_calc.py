@@ -54,9 +54,12 @@ def calculate_damage(
     defender_hp_ev: int = 0,
     defender_def_ev: int = 0,
     defender_nature: float = 1.0,
+    attacker_stat_override: int | None = None,
+    defender_def_override: int | None = None,
     defender_hp_override: int | None = None,
     item_mult: float = 1.0,
     weather_mult: float = 1.0,
+    is_doubles_spread: bool = False,
     is_crit: bool = False,
     is_burned: bool = False,
     level: int = 50,
@@ -70,18 +73,20 @@ def calculate_damage(
     if eff == 0.0:
         return DamageResult(move_name, 0, 0, def_hp, 0.0, 0.0, 0.0, "無效 (0x)")
 
-    atk_stat = calc_lv50_stat(attacker_base_offense, 31, attacker_ev, attacker_nature)
-    def_stat = calc_lv50_stat(defender_base_defense, 31, defender_def_ev, defender_nature)
+    atk_stat = attacker_stat_override or calc_lv50_stat(attacker_base_offense, 31, attacker_ev, attacker_nature)
+    def_stat = defender_def_override or calc_lv50_stat(defender_base_defense, 31, defender_def_ev, defender_nature)
 
     base = math.floor(math.floor(math.floor(2 * level / 5 + 2) * move_power * atk_stat / max(def_stat, 1)) / 50) + 2
 
+    spread_mult = 0.75 if is_doubles_spread else 1.0
     stab = 1.5 if move_type in attacker_types else 1.0
     crit = 1.5 if is_crit else 1.0
     burn = 0.5 if (is_burned and move_category == "physical" and not is_crit) else 1.0
 
     rolls: list[int] = []
     for r in range(85, 101):
-        d = math.floor(base * weather_mult)
+        d = math.floor(base * spread_mult)
+        d = math.floor(d * weather_mult)
         d = math.floor(d * crit)
         d = math.floor(d * r / 100)
         d = math.floor(d * stab)
@@ -132,6 +137,8 @@ def reverse_infer_offense(
     defender_base_hp: int,
     defender_base_defense: int,
     defender_hp_override: int | None = None,
+    defender_def_override: int | None = None,
+    is_doubles_spread: bool = False,
     is_crit: bool = False,
 ) -> list[dict]:
     """Check which standard attacker investment/item presets can produce observed_damage."""
@@ -158,7 +165,9 @@ def reverse_infer_offense(
             attacker_ev=ev,
             attacker_nature=nat,
             defender_hp_override=defender_hp_override,
+            defender_def_override=defender_def_override,
             item_mult=item_m,
+            is_doubles_spread=is_doubles_spread,
             is_crit=is_crit,
         )
         if res.min_dmg <= observed_damage <= res.max_dmg:

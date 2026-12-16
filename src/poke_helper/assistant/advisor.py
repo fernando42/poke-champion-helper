@@ -45,16 +45,23 @@ class BattleAdvisor:
                 ent = self.db.pokemon_by_name.get(m.name)
                 if not ent:
                     continue
+                exact_spe = m.exact_stats.get("spe")
+                is_scarf = m.item == "講究圍巾"
                 bench = compute_speed_benchmarks(
                     name=ent.label(lang),
                     base_speed=ent.base_stats["spe"],
                     tailwind=tw,
                     paralyzed=(m.status == "麻痺"),
+                    exact_speed=exact_spe,
+                    choice_scarf=is_scarf,
                 ).to_dict()
                 bench["side"] = side
                 bench["hp_pct"] = m.hp_pct
                 speed_board.append(bench)
-        speed_board.sort(key=lambda r: r["max_positive"], reverse=not session.field.trick_room)
+        speed_board.sort(
+            key=lambda r: (r["exact_speed"] if r.get("exact_speed") is not None else r["max_positive"]),
+            reverse=not session.field.trick_room,
+        )
 
         # Multi-opponent meta cards & defensive weaknesses (1 in Singles, up to 2 in Doubles)
         opponent_metas: list[dict[str, Any]] = []
@@ -114,11 +121,16 @@ class BattleAdvisor:
                 player_paralyzed=(player_mon.status == "麻痺") if player_mon else False,
                 opp_paralyzed=(opp_mon.status == "麻痺") if opp_mon else False,
                 trick_room=session.field.trick_room,
+                player_exact_speed=player_mon.exact_stats.get("spe") if player_mon else None,
+                player_choice_scarf=(player_mon.item == "講究圍巾") if player_mon else False,
             )
             advice["speed_comparison"] = speed.to_dict()
 
         # Quick damage estimates for command-selecting player Pokémon against ALL active opponents (1 or 2)
         if player_mon and player_entry and opp_mons:
+            item_atk_mult = 1.0
+            if player_mon.item == "生命寶珠":
+                item_atk_mult = 1.3
             for om in opp_mons:
                 o_ent = self.db.pokemon_by_name.get(om.name)
                 if not o_ent:
@@ -127,20 +139,33 @@ class BattleAdvisor:
                     m_entry = self.db.move_by_name.get(mv.name)
                     if not m_entry or m_entry.power <= 0:
                         continue
-                    off_stat = player_entry.base_stats["atk"] if m_entry.category == "physical" else player_entry.base_stats["spa"]
-                    def_stat = o_ent.base_stats["def"] if m_entry.category == "physical" else o_ent.base_stats["spd"]
+                    stat_key = "atk" if m_entry.category == "physical" else "spa"
+                    off_base = player_entry.base_stats[stat_key]
+                    off_override = player_mon.exact_stats.get(stat_key)
+                    def_base = o_ent.base_stats["def"] if m_entry.category == "physical" else o_ent.base_stats["spd"]
+                    mv_item_mult = item_atk_mult
+                    if player_mon.item == "講究頭帶" and m_entry.category == "physical":
+                        mv_item_mult = 1.5
+                    elif player_mon.item == "講究眼鏡" and m_entry.category == "special":
+                        mv_item_mult = 1.5
+                    is_spread = session.format == "doubles" and m_entry.target in ("all_opponents", "all_other_pokemon")
                     dmg = calculate_damage(
                         move_name=m_entry.label(lang),
                         move_type=m_entry.type,
                         move_category=m_entry.category,
                         move_power=m_entry.power,
                         attacker_types=player_entry.types,
-                        attacker_base_offense=off_stat,
+                        attacker_base_offense=off_base,
                         defender_types=o_ent.types,
                         defender_base_hp=o_ent.base_stats["hp"],
-                        defender_base_defense=def_stat,
+                        defender_base_defense=def_base,
+                        attacker_stat_override=off_override,
+                        item_mult=mv_item_mult,
+                        is_doubles_spread=is_spread,
+                        is_burned=(player_mon.status == "灼傷"),
                     ).to_dict()
                     dmg["target_name"] = o_ent.label(lang)
+                    dmg["is_spread"] = is_spread
                     advice["damage_estimates"].append(dmg)
 
         return advice

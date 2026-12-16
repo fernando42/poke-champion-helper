@@ -128,7 +128,8 @@ def test_meta_stats_store_filters_revealed_moves(tmp_path: Path):
     unrevealed_names = [m["name"] for m in meta["predicted_unrevealed_moves"]]
     assert "月亮之力" not in unrevealed_names
     assert "泡影的詠歎調" in unrevealed_names
-    assert meta["top_spreads"][0]["label"] == "HP20 / 特攻20 / 特防2"
+    assert meta["top_spreads"][0]["label"] == "HP32 / 特攻32 / 特防2"
+    assert meta["top_spreads"][0]["sp_values"] == {"hp": 32, "atk": 0, "def": 0, "spa": 32, "spd": 2, "spe": 0}
 
 
 def test_five_language_official_names_and_parsing():

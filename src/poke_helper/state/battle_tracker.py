@@ -19,6 +19,7 @@ from poke_helper.state.models import (
 from poke_helper.vision.scene_classifier import SceneType
 
 if TYPE_CHECKING:
+    from poke_helper.state.team_store import TeamStore, UserTeam
     from poke_helper.vision.frame_parser import FrameObservation
     from poke_helper.vision.history_stitcher import HistoryLogEntry
 
@@ -34,8 +35,15 @@ _PRIORITY_MOVES: set[str] = {
 class BattleTracker:
     """Consumes FrameObservations and maintains an accurate, deduplicated BattleSession."""
 
-    def __init__(self, db: PokedexDB | None = None, session_id: str | None = None) -> None:
+    def __init__(
+        self,
+        db: PokedexDB | None = None,
+        session_id: str | None = None,
+        team_store: TeamStore | None = None,
+    ) -> None:
         self.db = db or get_pokedex_db()
+        self.team_store = team_store
+        self.bound_team_id: str | None = None
         self.session = BattleSession(session_id=session_id or uuid.uuid4().hex[:12])
         self._last_subtitle_norm: str = ""
         self._last_subtitle_ts: float = -999.0
@@ -45,8 +53,35 @@ class BattleTracker:
         self._turn_move_counts: dict[int, int] = {}
         self._turn_normal_priority_order: dict[int, list[tuple[str, str, str]]] = {}
 
+    def apply_user_team(self, team: UserTeam) -> None:
+        """Bind a user-configured UserTeam onto player_team, injecting exact Lv50 stats, nature, ability, item, and 4 moves."""
+        self.bound_team_id = team.team_id
+        for member in team.members:
+            mon = self._ensure_pokemon("player", member.species)
+            if member.item:
+                mon.item = member.item
+            if member.ability:
+                mon.ability = member.ability
+            if member.nature:
+                mon.nature = member.nature
+            if member.notes:
+                mon.notes = member.notes
+            exact = member.stats.to_plain_dict()
+            if exact:
+                mon.exact_stats.update(exact)
+                if "hp" in exact and mon.hp_max is None:
+                    mon.hp_max = exact["hp"]
+                    if mon.hp_current is None:
+                        mon.hp_current = exact["hp"]
+            for mv_name in member.moves[:4]:
+                m_ent, _ = self.db.match_move(mv_name, min_score=0.55)
+                canonical_mv = m_ent.zh_hant if m_ent else mv_name
+                pp_max = m_ent.pp if m_ent else None
+                mon.record_move(canonical_mv, pp_max=pp_max, increment_used=False)
+
     def reset(self, session_id: str | None = None) -> BattleSession:
         self.session = BattleSession(session_id=session_id or uuid.uuid4().hex[:12])
+        self.bound_team_id = None
         self._last_subtitle_norm = ""
         self._last_subtitle_ts = -999.0
         self._recent_event_keys.clear()
@@ -54,6 +89,10 @@ class BattleTracker:
         self._had_move_execution_since_command = False
         self._turn_move_counts.clear()
         self._turn_normal_priority_order.clear()
+        if self.team_store:
+            active = self.team_store.get_active_team()
+            if active:
+                self.apply_user_team(active)
         return self.session
 
     def finish(self) -> BattleSession:
@@ -185,6 +224,10 @@ class BattleTracker:
                 if item_name and not mon.item:
                     mon.item = item_name
                 names.append(mon.name)
+            if self.team_store:
+                matched_team = self.team_store.find_matching_team(names, battle_format=self.session.format)
+                if matched_team:
+                    self.apply_user_team(matched_team)
             self._add_event(
                 OperationEvent(
                     turn=0,
@@ -527,7 +570,8 @@ class BattleTracker:
                             self.session.phase = "executing"
                         mon.record_move(move_name, pp_max=m_entry.pp if m_entry else None, increment_used=True)
                         # Empirical same-priority speed proof across opposing sides
-                        if move_name not in _PRIORITY_MOVES and not self.session.field.trick_room:
+                        is_priority = (m_entry.priority != 0) if m_entry is not None else (move_name in _PRIORITY_MOVES)
+                        if not is_priority and not self.session.field.trick_room:
                             prev_list = self._turn_normal_priority_order.setdefault(turn, [])
                             for prev_side, prev_actor, prev_move in prev_list:
                                 if prev_side != side and prev_actor and actor_name:

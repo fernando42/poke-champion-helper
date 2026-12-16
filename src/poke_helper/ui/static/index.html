@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,13 +19,18 @@
       --good: #34d399;
       --warn: #fbbf24;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
       background: var(--bg);
       color: var(--text);
     }
+
     header {
       display: flex;
       flex-wrap: wrap;
@@ -35,63 +41,340 @@
       background: var(--panel);
       border-bottom: 1px solid var(--border);
     }
-    .brand { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+
+    .brand {
+      font-weight: 700;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
     .pill {
-      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px;
-      background: var(--panel-alt); border: 1px solid var(--border); color: var(--muted);
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
     }
-    .pill.live { background: rgba(52, 211, 153, .15); border-color: var(--good); color: var(--good); }
-    .pill.opp { background: rgba(255, 93, 122, .16); border-color: var(--opp); color: #ff98ab; }
-    .pill.player { background: rgba(94, 124, 255, .16); border-color: var(--player); color: #9db2ff; }
-    .tabs { display: flex; gap: 6px; }
+
+    .pill.live {
+      background: rgba(52, 211, 153, .15);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .pill.opp {
+      background: rgba(255, 93, 122, .16);
+      border-color: var(--opp);
+      color: #ff98ab;
+    }
+
+    .pill.player {
+      background: rgba(94, 124, 255, .16);
+      border-color: var(--player);
+      color: #9db2ff;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+
     button {
-      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
-      padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
     }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); color: #06101f; border-color: var(--accent); font-weight: 600; }
-    button.danger { background: rgba(255, 93, 122, .18); border-color: var(--opp); color: #ff9eb0; }
-    button.active-tab { background: var(--accent); color: #06101f; border-color: var(--accent); font-weight: 600; }
-    main { padding: 16px 20px; max-width: 1540px; margin: 0 auto; }
-    .view { display: none; }
-    .view.active { display: block; }
-    .grid { display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; gap: 16px; }
-    @media (max-width: 1120px) { .grid { grid-template-columns: 1fr; } }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #06101f;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.danger {
+      background: rgba(255, 93, 122, .18);
+      border-color: var(--opp);
+      color: #ff9eb0;
+    }
+
+    button.active-tab {
+      background: var(--accent);
+      color: #06101f;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    main {
+      padding: 16px 20px;
+      max-width: 1540px;
+      margin: 0 auto;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 1120px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-      padding: 14px 16px; margin-bottom: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
     }
-    .card h3 { margin: 0 0 10px 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
-    input, select {
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 7px; padding: 6px 10px; font-size: 13px;
+
+    .card h3 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .hp-bar-bg { height: 10px; background: #0a0f18; border-radius: 999px; overflow: hidden; margin: 6px 0; }
-    .hp-bar-fill { height: 100%; background: var(--good); transition: width .25s ease; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    input,
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .hp-bar-bg {
+      height: 10px;
+      background: #0a0f18;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+
+    .hp-bar-fill {
+      height: 100%;
+      background: var(--good);
+      transition: width .25s ease;
+    }
+
     .mon-row {
-      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 9px;
-      padding: 10px; margin-bottom: 8px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 8px;
     }
-    .mon-row.active-player { border-color: var(--player); }
-    .mon-row.active-opp { border-color: var(--opp); }
-    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .timeline { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+
+    .mon-row.active-player {
+      border-color: var(--player);
+    }
+
+    .mon-row.active-opp {
+      border-color: var(--opp);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .timeline {
+      max-height: 480px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     .ev {
-      padding: 7px 10px; border-radius: 8px; background: var(--panel-alt);
-      border-left: 3px solid var(--border); font-size: 13px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--panel-alt);
+      border-left: 3px solid var(--border);
+      font-size: 13px;
     }
-    .ev.opponent { border-left-color: var(--opp); }
-    .ev.player { border-left-color: var(--player); }
-    .ev.neutral { border-left-color: var(--warn); }
-    .metrics-bar { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
-    .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .meta-table td, .meta-table th { padding: 5px 6px; border-bottom: 1px solid rgba(42,55,84,.6); text-align: left; }
-    .revealed { text-decoration: line-through; color: var(--muted); }
-    canvas { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; cursor: crosshair; }
-    pre { background: #0a0f18; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
+
+    .ev.opponent {
+      border-left-color: var(--opp);
+    }
+
+    .ev.player {
+      border-left-color: var(--player);
+    }
+
+    .ev.neutral {
+      border-left-color: var(--warn);
+    }
+
+    .metrics-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .meta-table td,
+    .meta-table th {
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(42, 55, 84, .6);
+      text-align: left;
+    }
+
+    .revealed {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    canvas {
+      max-width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: crosshair;
+    }
+
+    pre {
+      background: #0a0f18;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: monospace;
+    }
+
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 1200px) {
+      .team-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 780px) {
+      .team-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .team-slot {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .team-slot h4 {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slot-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .slot-row input {
+      width: 100%;
+      font-size: 12px;
+      padding: 5px 7px;
+    }
+
+    .stat-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+
+    .stat-mini-grid label {
+      font-size: 10px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .stat-mini-grid input {
+      width: 100%;
+      padding: 4px 2px;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .ai-box {
+      background: #0b1322;
+      border: 1px solid rgba(88, 166, 255, .35);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
   </style>
 </head>
+
 <body>
   <header>
     <div class="brand">
@@ -100,6 +383,7 @@
       <span id="statusPill" class="pill">待機中</span>
       <span id="scenePill" class="pill">場景: unknown</span>
       <span id="fieldPill" class="pill" style="display:none;"></span>
+      <span id="activeTeamPill" class="pill">隊伍: 未綁定</span>
     </div>
     <div class="tabs">
       <select id="langSelect" onchange="changeLanguage(this.value)" title="顯示與官方譯名語言">
@@ -110,6 +394,7 @@
         <option value="ko">한국어</option>
       </select>
       <button class="active-tab" onclick="switchTab('live', this)">即時對戰輔助</button>
+      <button onclick="switchTab('teams', this)">🎒 我的隊伍</button>
       <button onclick="switchTab('calc', this)">傷害 / 逆推計算</button>
       <button onclick="switchTab('roi', this)">ROI 視覺標定</button>
       <button onclick="switchTab('history', this)">歷史復盤庫</button>
@@ -129,7 +414,9 @@
           <span id="metaBadge" class="pill">賽季數據: 0 條</span>
           <span id="verBadge" class="pill">遊戲版本: 檢測中…</span>
         </div>
-        <div id="versionAlert" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(251,191,36,.15);border:1px solid var(--warn);font-size:13px;"></div>
+        <div id="versionAlert"
+          style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(251,191,36,.15);border:1px solid var(--warn);font-size:13px;">
+        </div>
         <div class="metrics-bar" id="metricsBar">
           <span>已處理幀: 0</span>
           <span>OCR 觸發: 0</span>
@@ -176,8 +463,45 @@
           </div>
         </div>
 
-        <!-- Column 3: Live Turn Timeline -->
+        <!-- Column 3: AI Coach (MCP) & Live Turn Timeline -->
         <div>
+          <div class="card">
+            <h3>
+              🤖 AI 實時操作建議 (MCP)
+              <span id="aiStatusPill" class="pill">未啟用</span>
+            </h3>
+            <div class="controls" style="margin-bottom:8px;">
+              <button class="primary" onclick="triggerAiAdvice()">⚡ 立即生成操作建議</button>
+              <button
+                onclick="document.getElementById('llmConfigPanel').open = !document.getElementById('llmConfigPanel').open">⚙️
+                OpenAI 接口配置</button>
+            </div>
+            <details id="llmConfigPanel" style="margin-bottom:10px;">
+              <summary style="cursor:pointer;font-size:12px;color:var(--muted);">配置可選 OpenAI Compatible
+                大模型（默認關閉，配置啟用後自動調用 MCP）</summary>
+              <div style="display:grid;gap:6px;margin-top:8px;font-size:12px;">
+                <label><input type="checkbox" id="llmEnabled" /> 啟用 AI 大模型助手</label>
+                <label><input type="checkbox" id="llmAutoRealtime" /> 對戰選隊 / 每回合選招時自動實時調用 MCP 給建議</label>
+                <input id="llmBaseUrl"
+                  placeholder="Base URL（例如 http://127.0.0.1:11434/v1 或 https://api.openai.com/v1）" />
+                <input id="llmApiKey" type="password" placeholder="API Key（本地 Ollama/vLLM 可留空或填 dummy）" />
+                <div class="slot-row">
+                  <input id="llmModel" placeholder="Model（例如 gpt-4o-mini / qwen2.5:14b）" />
+                  <input id="llmTemp" type="number" step="0.1" min="0" max="2" placeholder="Temperature (0.2)" />
+                </div>
+                <input id="llmExtraPrompt" placeholder="自定義額外提示詞（可選，例如偏好保護反制或速攻風格）" />
+                <button class="primary" onclick="saveLlmConfig()">💾 保存 LLM 配置</button>
+              </div>
+            </details>
+            <div id="aiAdviceBox" class="ai-box" style="color:var(--muted);">尚未啟用 AI 實時建議。可在上方展開「OpenAI
+              接口配置」填入端點與模型，或透過下方 MCP 接口接入 Claude Desktop / Cursor / 本地 Agent。</div>
+            <details style="margin-top:8px;">
+              <summary style="cursor:pointer;font-size:12px;color:var(--muted);">🔌 外部 MCP Client 接入資訊 (stdio /
+                streamable-http)</summary>
+              <pre id="mcpInfoPre" style="margin-top:6px;">加載中…</pre>
+            </details>
+          </div>
+
           <div class="card">
             <h3>
               逐回合操作時間線
@@ -186,6 +510,51 @@
             <div id="timeline" class="timeline"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB 1.5: USER TEAM ROSTER & 2-PAGE OCR -->
+    <section id="tab-teams" class="view">
+      <div class="card">
+        <h3>
+          🎒 我的對戰隊伍錄入與編輯 (Champions Lv50 SP 制度)
+          <span id="teamMetaBadge" class="pill">共 0 支隊伍</span>
+        </h3>
+        <div class="controls">
+          <select id="teamSelect" onchange="onSelectTeamChange(this.value)" style="min-width:220px;"></select>
+          <button onclick="createBlankTeam()">➕ 新建空白隊伍</button>
+          <button class="primary" onclick="activateSelectedTeam()">⭐ 設為當前出戰隊伍</button>
+          <button class="primary" onclick="saveCurrentTeam()">💾 保存隊伍修改</button>
+          <button class="danger" onclick="deleteSelectedTeam()">🗑️ 刪除隊伍</button>
+        </div>
+        <div class="controls" style="background:var(--panel-alt);padding:10px;border-radius:9px;">
+          <input id="teamEditName" placeholder="隊伍名稱（如：S4 雙打沙暴隊）" style="min-width:200px;" />
+          <select id="teamEditFormat">
+            <option value="doubles">雙打 (Doubles)</option>
+            <option value="singles">單打 (Singles)</option>
+          </select>
+          <label style="font-size:12px;"><input type="checkbox" id="ocrMergeCurrent" checked />
+            合併到當前選中隊伍（上傳完「能力」頁後再傳「狀態」頁自動補齊實數與性格）</label>
+        </div>
+        <div class="controls">
+          <input type="file" id="teamOcrFile" accept="image/*" />
+          <button class="primary" onclick="uploadTeamOcr()">📷 上傳「能力 / 狀態」截圖自動識圖</button>
+          <button onclick="grabAdbTeamOcr()">📱 從手機當前畫面抓取錄入</button>
+          <button onclick="document.getElementById('pasteBox').open = !document.getElementById('pasteBox').open">📋 導入
+            Showdown Paste</button>
+        </div>
+        <details id="pasteBox" style="margin-bottom:10px;">
+          <summary style="cursor:pointer;font-size:12px;color:var(--muted);">貼上標準 Pokémon Showdown 隊伍文本一鍵轉換（EV 將自動按 /8
+            近似換算為 Champions SP）</summary>
+          <textarea id="showdownPasteText" rows="6"
+            placeholder="Tyranitar @ Assault Vest&#10;Ability: Sand Stream&#10;EVs: 252 HP / 252 Atk / 4 SpD&#10;Adamant Nature&#10;- Rock Slide&#10;- Knock Off"></textarea>
+          <div style="margin-top:6px;"><button class="primary" onclick="importShowdownPaste()">📥 解析並保存為新隊伍</button>
+          </div>
+        </details>
+        <div id="teamOcrStatus" style="font-size:12px;color:var(--muted);">
+          提示：支援同時識別對戰隊伍「能力頁」（精靈 / 特性 / 道具 / 4 招式）與「狀態頁」（Lv50 實數 / SP / 粉藍性格箭頭），識別後可於下方逐項手動微調並保存。
+        </div>
+        <div id="teamSlotsContainer" class="team-grid"></div>
       </div>
     </section>
 
@@ -239,6 +608,8 @@
   <datalist id="pokeList"></datalist>
   <datalist id="moveList"></datalist>
   <datalist id="itemList"></datalist>
+  <datalist id="abilityList"></datalist>
+  <datalist id="natureList"></datalist>
 
   <script>
     let currentState = null;
@@ -251,6 +622,7 @@
       document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active-tab'));
       document.getElementById('tab-' + name).classList.add('active');
       btn.classList.add('active-tab');
+      if (name === 'teams') loadTeams();
       if (name === 'history') loadHistoryList();
       if (name === 'roi') loadRoiConfig();
     }
@@ -259,19 +631,21 @@
       const url = lang ? `/api/catalog?lang=${encodeURIComponent(lang)}` : '/api/catalog';
       const res = await fetch(url).then(r => r.json());
       const fill = (id, arr) => {
-        document.getElementById(id).innerHTML = arr.map(x => `<option value="${x}"></option>`).join('');
+        document.getElementById(id).innerHTML = (arr || []).map(x => `<option value="${x}"></option>`).join('');
       };
       fill('pokeList', res.pokemon);
       fill('moveList', res.moves);
       fill('itemList', res.items);
+      fill('abilityList', res.abilities);
+      fill('natureList', res.natures);
       if (res.lang) document.getElementById('langSelect').value = res.lang;
       checkCatalogHealth();
     }
 
     async function changeLanguage(lang) {
       const snap = await fetch('/api/settings/language', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({lang})
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang })
       }).then(r => r.json());
       renderSnapshot(snap);
       loadCatalog(lang);
@@ -288,7 +662,7 @@
         const alertBox = document.getElementById('versionAlert');
         if (h.version_changed) {
           alertBox.style.display = 'block';
-          alertBox.innerHTML = `⚠️ 檢測到手機遊戲版本變更：<b>${rv ? 'v'+rv.version_name : '未記錄'} → v${dv.version_name} (${dv.version_code})</b>。` +
+          alertBox.innerHTML = `⚠️ 檢測到手機遊戲版本變更：<b>${rv ? 'v' + rv.version_name : '未記錄'} → v${dv.version_name} (${dv.version_code})</b>。` +
             ` 建議點擊 <button onclick="updateCatalogNow()">🔄 更新基礎庫</button> 或核對 <code>configs/catalog_overrides.yaml</code> 後點擊 <button onclick="ackVersionNow()">✓ 標記已校對</button>`;
         } else if (unmappedItems.length > 0) {
           const topStr = unmappedItems.slice(0, 4).map(x => `#${x.id}(${x.top_pokemon} ${x.usage_pct}%)`).join('、');
@@ -297,20 +671,20 @@
         } else {
           alertBox.style.display = 'none';
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     async function updateCatalogNow() {
       const btnMsg = document.getElementById('versionAlert');
       btnMsg.textContent = '⏳ 正在從公開 PokeAPI 拉取全量基礎庫並熱重載（約 15-20 秒）…';
-      const r = await fetch('/api/catalog/update', {method: 'POST'});
+      const r = await fetch('/api/catalog/update', { method: 'POST' });
       const data = await r.json();
       alert(r.ok ? `基礎庫更新完成：${JSON.stringify(data.counts)}` : `更新失敗：${data.detail}`);
       loadCatalog();
     }
 
     async function ackVersionNow() {
-      const r = await fetch('/api/catalog/ack_version', {method: 'POST'});
+      const r = await fetch('/api/catalog/ack_version', { method: 'POST' });
       if (r.ok) checkCatalogHealth();
     }
 
@@ -330,6 +704,20 @@
       const fPill = document.getElementById('fieldPill');
       if (fTags.length) { fPill.style.display = 'inline-block'; fPill.textContent = '場地: ' + fTags.join(' / '); }
       else { fPill.style.display = 'none'; }
+      const atPill = document.getElementById('activeTeamPill');
+      if (snap.active_team) {
+        atPill.textContent = `出戰隊伍: ${snap.active_team.name} (${snap.active_team.member_count})`;
+        atPill.className = 'pill player';
+      } else {
+        atPill.textContent = `隊伍: 未綁定 (${snap.teams_count ?? 0})`;
+        atPill.className = 'pill';
+      }
+      const aiPill = document.getElementById('aiStatusPill');
+      if (snap.ai_busy) { aiPill.textContent = 'AI 思考中…'; aiPill.className = 'pill live'; }
+      else if (snap.llm_enabled && snap.llm_auto) { aiPill.textContent = '自動實時 (MCP)'; aiPill.className = 'pill live'; }
+      else if (snap.llm_enabled) { aiPill.textContent = '已就緒 (手動)'; aiPill.className = 'pill player'; }
+      else { aiPill.textContent = '未啟用'; aiPill.className = 'pill'; }
+      renderAiAdvice(snap.ai_advice, snap.ai_busy);
       const fc = (snap.advice && snap.advice.meta_format_counts) ? snap.advice.meta_format_counts : {};
       document.getElementById('metaBadge').textContent = `賽季數據: 單打 ${fc.singles ?? 0} / 雙打 ${fc.doubles ?? 0}`;
       document.getElementById('turnBadge').textContent = `回合 ${snap.session.turn}`;
@@ -458,8 +846,8 @@
 
     async function startAdb() {
       const res = await fetch('/api/capture/start', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({mode: 'adb', size: '1600x720', fps: 2.0})
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'adb', size: '1600x720', fps: 2.0 })
       }).then(r => r.json());
       renderSnapshot(res);
     }
@@ -467,15 +855,15 @@
       const p = prompt('輸入本地 .h264 / .mp4 或錄屏目錄路徑：');
       if (!p) return;
       const res = await fetch('/api/capture/start', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({mode: 'replay', replay_path: p, fps: 2.0})
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'replay', replay_path: p, fps: 2.0 })
       }).then(r => r.json());
       renderSnapshot(res);
     }
-    async function stopCapture() { renderSnapshot(await fetch('/api/capture/stop', {method: 'POST'}).then(r => r.json())); }
-    async function resetSession() { renderSnapshot(await fetch('/api/session/reset', {method: 'POST'}).then(r => r.json())); }
+    async function stopCapture() { renderSnapshot(await fetch('/api/capture/stop', { method: 'POST' }).then(r => r.json())); }
+    async function resetSession() { renderSnapshot(await fetch('/api/session/reset', { method: 'POST' }).then(r => r.json())); }
     async function syncMeta() {
-      const r = await fetch('/api/meta/sync', {method: 'POST'});
+      const r = await fetch('/api/meta/sync', { method: 'POST' });
       const data = await r.json();
       alert(r.ok ? `同步完成：${data.synced_files.join(', ')} (共 ${data.entry_count} 形態)` : `同步失敗：${data.detail}`);
       renderSnapshot(await fetch('/api/status').then(x => x.json()));
@@ -484,7 +872,7 @@
       const actor = document.getElementById('manActor').value.trim();
       if (!actor) return;
       const res = await fetch('/api/session/manual', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           side: 'opponent',
           actor,
@@ -497,7 +885,7 @@
     }
     async function runDamageCalc() {
       const res = await fetch('/api/calc/damage', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           attacker: document.getElementById('cAtk').value,
           move: document.getElementById('cMove').value,
@@ -541,10 +929,10 @@
         if (!Array.isArray(v) || typeof v[0] !== 'number') continue;
         ctx.strokeStyle = (k === activeKey) ? '#fbbf24' : 'rgba(88,166,255,0.6)';
         ctx.lineWidth = (k === activeKey) ? 2.5 : 1;
-        ctx.strokeRect(v[0]*c.width, v[1]*c.height, (v[2]-v[0])*c.width, (v[3]-v[1])*c.height);
+        ctx.strokeRect(v[0] * c.width, v[1] * c.height, (v[2] - v[0]) * c.width, (v[3] - v[1]) * c.height);
         ctx.fillStyle = ctx.strokeStyle;
         ctx.font = '11px monospace';
-        ctx.fillText(k, v[0]*c.width + 3, v[1]*c.height + 12);
+        ctx.fillText(k, v[0] * c.width + 3, v[1] * c.height + 12);
       }
     }
     const canvas = document.getElementById('roiCanvas');
@@ -575,11 +963,11 @@
       reader.onload = () => { roiImage = new Image(); roiImage.onload = drawRoiCanvas; roiImage.src = reader.result; };
       reader.readAsDataURL(f);
       const fd = new FormData(); fd.append('file', f);
-      const res = await fetch('/api/roi/preview', {method: 'POST', body: fd}).then(r => r.json());
+      const res = await fetch('/api/roi/preview', { method: 'POST', body: fd }).then(r => r.json());
       document.getElementById('roiResult').textContent = JSON.stringify(res, null, 2);
     }
     async function grabAdbFrame() {
-      const r = await fetch('/api/roi/grab_adb', {method: 'POST'});
+      const r = await fetch('/api/roi/grab_adb', { method: 'POST' });
       const res = await r.json();
       if (!r.ok) { document.getElementById('roiResult').textContent = res.detail; return; }
       if (res.image_data_url) {
@@ -590,7 +978,7 @@
     }
     async function saveRoiProfile() {
       const res = await fetch('/api/roi', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(roiProfile)
       }).then(r => r.json());
       alert('已保存至 ' + res.saved_to);
@@ -602,7 +990,7 @@
         <table class="meta-table">
           <tr><th>對局 ID</th><th>時間</th><th>回合</th><th>事件數</th><th>我方</th><th>對手</th><th>操作</th></tr>
           ${rows.map(r => `<tr>
-            <td>${r.session_id}</td><td>${r.started_at.slice(0,19)}</td><td>${r.turns}</td><td>${r.event_count}</td>
+            <td>${r.session_id}</td><td>${r.started_at.slice(0, 19)}</td><td>${r.turns}</td><td>${r.event_count}</td>
             <td>${r.player_summary || '—'}</td><td>${r.opponent_summary || '—'}</td>
             <td><button onclick="viewHistory('${r.session_id}')">查看復盤</button></td>
           </tr>`).join('')}
@@ -615,12 +1003,347 @@
       pre.textContent = md;
     }
 
+    // =================================================================
+    // Team Roster, 2-Page OCR Editor, OpenAI MCP Coach & MCP Info
+    // =================================================================
+    let allTeams = [];
+    let activeTeamId = null;
+    let editingTeam = null;
+    const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+    const STAT_LABELS = { hp: 'HP', atk: '攻擊', def: '防禦', spa: '特攻', spd: '特防', spe: '速度' };
+
+    function emptyMember(slot) {
+      return {
+        slot, species: '', item: '', ability: '', nature: '',
+        moves: ['', '', '', ''],
+        stats: { hp: null, atk: null, def: null, spa: null, spd: null, spe: null },
+        sp_spread: { hp: null, atk: null, def: null, spa: null, spd: null, spe: null },
+        notes: ''
+      };
+    }
+
+    function ensureSixMembers(team) {
+      const bySlot = {};
+      (team.members || []).forEach((m, idx) => { bySlot[m.slot || (idx + 1)] = m; });
+      const out = [];
+      for (let s = 1; s <= 6; s++) {
+        const m = bySlot[s] || emptyMember(s);
+        while ((m.moves || []).length < 4) { if (!m.moves) m.moves = []; m.moves.push(''); }
+        out.push(m);
+      }
+      team.members = out;
+      return team;
+    }
+
+    async function loadTeams(preferId) {
+      const data = await fetch('/api/teams').then(r => r.json());
+      allTeams = data.teams || [];
+      activeTeamId = data.active_team_id || null;
+      document.getElementById('teamMetaBadge').textContent = `共 ${allTeams.length} 支隊伍`;
+      const sel = document.getElementById('teamSelect');
+      if (!allTeams.length) {
+        sel.innerHTML = '<option value="">（尚無已保存隊伍）</option>';
+        editingTeam = ensureSixMembers({ team_id: '', name: '我的對戰隊伍', format: 'doubles', notes: '', members: [] });
+      } else {
+        const chosenId = preferId || (editingTeam && allTeams.some(t => t.team_id === editingTeam.team_id) ? editingTeam.team_id : (activeTeamId || allTeams[0].team_id));
+        sel.innerHTML = allTeams.map(t => `<option value="${t.team_id}">${t.team_id === activeTeamId ? '⭐ ' : ''}${t.name} [${t.format}] (${(t.members || []).length}只)</option>`).join('');
+        sel.value = chosenId;
+        const found = allTeams.find(t => t.team_id === chosenId) || allTeams[0];
+        editingTeam = ensureSixMembers(JSON.parse(JSON.stringify(found)));
+      }
+      renderEditingTeam();
+    }
+
+    function onSelectTeamChange(teamId) {
+      const found = allTeams.find(t => t.team_id === teamId);
+      if (!found) return;
+      editingTeam = ensureSixMembers(JSON.parse(JSON.stringify(found)));
+      renderEditingTeam();
+    }
+
+    function createBlankTeam() {
+      editingTeam = ensureSixMembers({ team_id: '', name: `新隊伍 ${allTeams.length + 1}`, format: 'doubles', notes: '', members: [] });
+      renderEditingTeam();
+      document.getElementById('teamOcrStatus').textContent = '已建立空白隊伍草稿，請編輯或上傳截圖，最後點擊「保存隊伍修改」。';
+    }
+
+    function calcSpSum(spObj) {
+      return STAT_KEYS.reduce((acc, k) => acc + (Number(spObj?.[k]) || 0), 0);
+    }
+
+    function updateSpBadge(slotIdx) {
+      const sum = STAT_KEYS.reduce((acc, k) => {
+        const el = document.getElementById(`t_s${slotIdx}_sp_${k}`);
+        return acc + (el && el.value !== '' ? Number(el.value) : 0);
+      }, 0);
+      const badge = document.getElementById(`t_s${slotIdx}_sp_sum`);
+      if (badge) {
+        badge.textContent = `SP ${sum}/66`;
+        badge.className = sum > 66 ? 'pill opp' : (sum === 66 ? 'pill live' : 'pill');
+      }
+    }
+
+    function renderEditingTeam() {
+      if (!editingTeam) return;
+      document.getElementById('teamEditName').value = editingTeam.name || '';
+      document.getElementById('teamEditFormat').value = editingTeam.format || 'doubles';
+      const box = document.getElementById('teamSlotsContainer');
+      box.innerHTML = editingTeam.members.map((m, idx) => {
+        const spSum = calcSpSum(m.sp_spread);
+        return `
+        <div class="team-slot">
+          <h4>
+            <span>#${idx + 1} ${m.species || '（空槽位）'}</span>
+            <span id="t_s${idx}_sp_sum" class="pill ${spSum > 66 ? 'opp' : (spSum === 66 ? 'live' : '')}">SP ${spSum}/66</span>
+          </h4>
+          <div class="slot-row">
+            <input id="t_s${idx}_species" list="pokeList" value="${m.species || ''}" placeholder="寶可夢種族名" />
+            <input id="t_s${idx}_item" list="itemList" value="${m.item || ''}" placeholder="持有物 / 進化石" />
+          </div>
+          <div class="slot-row">
+            <input id="t_s${idx}_ability" list="abilityList" value="${m.ability || ''}" placeholder="特性" />
+            <input id="t_s${idx}_nature" list="natureList" value="${m.nature || ''}" placeholder="性格" />
+          </div>
+          <div class="slot-row">
+            <input id="t_s${idx}_m0" list="moveList" value="${m.moves?.[0] || ''}" placeholder="招式 1" />
+            <input id="t_s${idx}_m1" list="moveList" value="${m.moves?.[1] || ''}" placeholder="招式 2" />
+          </div>
+          <div class="slot-row">
+            <input id="t_s${idx}_m2" list="moveList" value="${m.moves?.[2] || ''}" placeholder="招式 3" />
+            <input id="t_s${idx}_m3" list="moveList" value="${m.moves?.[3] || ''}" placeholder="招式 4" />
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">Lv50 實數（狀態頁）：</div>
+          <div class="stat-mini-grid">
+            ${STAT_KEYS.map(k => `<div><label>${STAT_LABELS[k]}</label><input id="t_s${idx}_st_${k}" type="number" min="1" max="999" value="${m.stats?.[k] ?? ''}" placeholder="-" /></div>`).join('')}
+          </div>
+          <div style="font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;">
+            <span>SP 加點（0–32，上限 66）：</span>
+            <button style="padding:2px 6px;font-size:11px;" onclick="recomputeSlotFromSp(${idx})" title="清空手填實數並以 SP+性格自動推算 Lv50 實數">↻ 依 SP 重算實數</button>
+          </div>
+          <div class="stat-mini-grid">
+            ${STAT_KEYS.map(k => `<div><label>${STAT_LABELS[k]}</label><input id="t_s${idx}_sp_${k}" type="number" min="0" max="32" oninput="updateSpBadge(${idx})" value="${m.sp_spread?.[k] ?? ''}" placeholder="0" /></div>`).join('')}
+          </div>
+          <input id="t_s${idx}_notes" value="${m.notes || ''}" placeholder="備註（例如過 130 速 / 特定耐力線）" style="font-size:12px;padding:4px 7px;" />
+        </div>`;
+      }).join('');
+    }
+
+    function collectEditingTeamPayload(activateFlag) {
+      const members = [];
+      for (let idx = 0; idx < 6; idx++) {
+        const sp = document.getElementById(`t_s${idx}_species`).value.trim();
+        if (!sp) continue;
+        const stats = {};
+        const sp_spread = {};
+        STAT_KEYS.forEach(k => {
+          const stv = document.getElementById(`t_s${idx}_st_${k}`).value;
+          const spv = document.getElementById(`t_s${idx}_sp_${k}`).value;
+          if (stv !== '') stats[k] = Number(stv);
+          if (spv !== '') sp_spread[k] = Number(spv);
+        });
+        const moves = [0, 1, 2, 3].map(i => document.getElementById(`t_s${idx}_m${i}`).value.trim()).filter(Boolean);
+        members.push({
+          slot: idx + 1,
+          species: sp,
+          item: document.getElementById(`t_s${idx}_item`).value.trim() || null,
+          ability: document.getElementById(`t_s${idx}_ability`).value.trim() || null,
+          nature: document.getElementById(`t_s${idx}_nature`).value.trim() || null,
+          moves,
+          stats,
+          sp_spread,
+          notes: document.getElementById(`t_s${idx}_notes`).value.trim()
+        });
+      }
+      const payload = {
+        name: document.getElementById('teamEditName').value.trim() || '我的對戰隊伍',
+        format: document.getElementById('teamEditFormat').value,
+        notes: editingTeam?.notes || '',
+        members,
+        activate: Boolean(activateFlag)
+      };
+      if (editingTeam && editingTeam.team_id) payload.team_id = editingTeam.team_id;
+      return payload;
+    }
+
+    async function recomputeSlotFromSp(idx) {
+      STAT_KEYS.forEach(k => { document.getElementById(`t_s${idx}_st_${k}`).value = ''; });
+      await saveCurrentTeam();
+    }
+
+    async function saveCurrentTeam() {
+      const payload = collectEditingTeamPayload(editingTeam?.team_id === activeTeamId || !activeTeamId);
+      const res = await fetch('/api/teams', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.detail || '保存失敗'); return; }
+      document.getElementById('teamOcrStatus').textContent = `✅ 已保存「${data.team.name}」（共 ${data.team.members.length} 只，已自動規格化與補全 Lv50 實數）。`;
+      await loadTeams(data.team.team_id);
+      renderSnapshot(await fetch('/api/status').then(r => r.json()));
+    }
+
+    async function activateSelectedTeam() {
+      if (!editingTeam?.team_id) { await saveCurrentTeam(); return; }
+      const r = await fetch(`/api/teams/${editingTeam.team_id}/activate`, { method: 'POST' });
+      const data = await r.json();
+      if (!r.ok) { alert(data.detail || '啟用失敗'); return; }
+      document.getElementById('teamOcrStatus').textContent = `⭐ 已設「${data.team.name}」為當前出戰隊伍！進入對戰時將自動載入精確數值。`;
+      await loadTeams(data.team.team_id);
+      renderSnapshot(await fetch('/api/status').then(r => r.json()));
+    }
+
+    async function deleteSelectedTeam() {
+      if (!editingTeam?.team_id || !confirm(`確定刪除隊伍「${editingTeam.name}」？`)) return;
+      const r = await fetch(`/api/teams/${editingTeam.team_id}`, { method: 'DELETE' });
+      if (r.ok) {
+        editingTeam = null;
+        await loadTeams();
+        renderSnapshot(await fetch('/api/status').then(x => x.json()));
+      }
+    }
+
+    async function uploadTeamOcr() {
+      const f = document.getElementById('teamOcrFile').files[0];
+      if (!f) { alert('請先選擇「能力」或「狀態」截圖！'); return; }
+      const fd = new FormData();
+      fd.append('file', f);
+      if (document.getElementById('ocrMergeCurrent').checked && editingTeam?.team_id) {
+        fd.append('team_id', editingTeam.team_id);
+      }
+      fd.append('team_name', document.getElementById('teamEditName').value.trim() || '識圖錄入隊伍');
+      fd.append('battle_format', document.getElementById('teamEditFormat').value);
+      document.getElementById('teamOcrStatus').textContent = '⏳ 正在 OCR 識別 3×2 隊伍介面與粉藍性格箭頭…';
+      const r = await fetch('/api/teams/ocr/upload', { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!r.ok) { document.getElementById('teamOcrStatus').textContent = `❌ 識圖失敗：${data.detail}`; return; }
+      const pLabel = data.page_type === 'abilities_moves' ? '能力頁（特性/道具/招式）' : '狀態頁（Lv50實數/SP/性格）';
+      document.getElementById('teamOcrStatus').textContent = `✅ 已識別「${pLabel}」並寫入隊伍「${data.team.name}」！若只傳了其中一頁，可繼續上傳另一頁自動合併。`;
+      await loadTeams(data.team.team_id);
+      renderSnapshot(await fetch('/api/status').then(x => x.json()));
+    }
+
+    async function grabAdbTeamOcr() {
+      const params = new URLSearchParams({
+        team_name: document.getElementById('teamEditName').value.trim() || '識圖錄入隊伍',
+        battle_format: document.getElementById('teamEditFormat').value
+      });
+      if (document.getElementById('ocrMergeCurrent').checked && editingTeam?.team_id) {
+        params.set('team_id', editingTeam.team_id);
+      }
+      document.getElementById('teamOcrStatus').textContent = '⏳ 正在從手機 ADB 抓圖並識別隊伍頁…';
+      const r = await fetch('/api/teams/ocr/grab_adb?' + params.toString(), { method: 'POST' });
+      const data = await r.json();
+      if (!r.ok) { document.getElementById('teamOcrStatus').textContent = `❌ 手機抓圖識圖失敗：${data.detail}`; return; }
+      const pLabel = data.page_type === 'abilities_moves' ? '能力頁（特性/道具/招式）' : '狀態頁（Lv50實數/SP/性格）';
+      document.getElementById('teamOcrStatus').textContent = `✅ 手機抓圖識別「${pLabel}」完成！`;
+      await loadTeams(data.team.team_id);
+      renderSnapshot(await fetch('/api/status').then(x => x.json()));
+    }
+
+    async function importShowdownPaste() {
+      const text = document.getElementById('showdownPasteText').value.trim();
+      if (!text) return;
+      const r = await fetch('/api/teams/import_paste', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          team_name: document.getElementById('teamEditName').value.trim() || 'Showdown 導入隊伍',
+          format: document.getElementById('teamEditFormat').value,
+          activate: true
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) { alert(data.detail || '導入失敗'); return; }
+      document.getElementById('teamOcrStatus').textContent = `✅ 已導入 Showdown Paste 為「${data.team.name}」並設為出戰！`;
+      await loadTeams(data.team.team_id);
+      renderSnapshot(await fetch('/api/status').then(x => x.json()));
+    }
+
+    // OpenAI-Compatible Coach & MCP Info
+    async function loadLlmConfig() {
+      try {
+        const cfg = await fetch('/api/llm/config').then(r => r.json());
+        document.getElementById('llmEnabled').checked = Boolean(cfg.enabled);
+        document.getElementById('llmAutoRealtime').checked = Boolean(cfg.auto_advise_realtime);
+        document.getElementById('llmBaseUrl').value = cfg.base_url || '';
+        document.getElementById('llmApiKey').value = '';
+        document.getElementById('llmApiKey').placeholder = cfg.has_api_key ? `API Key (${cfg.api_key || '已設置，留空保持不變'})` : 'API Key（本地模型可留空）';
+        document.getElementById('llmModel').value = cfg.model || '';
+        document.getElementById('llmTemp').value = cfg.temperature ?? 0.2;
+        document.getElementById('llmExtraPrompt').value = cfg.extra_system_prompt || '';
+      } catch (_) { }
+    }
+
+    async function saveLlmConfig() {
+      const payload = {
+        enabled: document.getElementById('llmEnabled').checked,
+        auto_advise_realtime: document.getElementById('llmAutoRealtime').checked,
+        base_url: document.getElementById('llmBaseUrl').value.trim(),
+        model: document.getElementById('llmModel').value.trim(),
+        temperature: Number(document.getElementById('llmTemp').value || 0.2),
+        extra_system_prompt: document.getElementById('llmExtraPrompt').value.trim()
+      };
+      const rawKey = document.getElementById('llmApiKey').value.trim();
+      if (rawKey) payload.api_key = rawKey;
+      const r = await fetch('/api/llm/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const cfg = await r.json();
+      document.getElementById('llmApiKey').value = '';
+      document.getElementById('llmApiKey').placeholder = cfg.has_api_key ? `API Key (${cfg.api_key || '已設置，留空保持不變'})` : 'API Key（本地模型可留空）';
+      alert(cfg.enabled ? `✅ 已保存並啟用 ${cfg.model}` : '✅ 已保存（當前為停用狀態）');
+      renderSnapshot(await fetch('/api/status').then(x => x.json()));
+    }
+
+    function renderAiAdvice(advice, busy) {
+      const box = document.getElementById('aiAdviceBox');
+      if (!box) return;
+      if (busy) {
+        box.style.color = 'var(--text)';
+        box.textContent = '⏳ 正在透過 MCP 工具分析當前回合與隊伍數值，生成實時操作建議…';
+        return;
+      }
+      if (!advice) return;
+      if (advice.error) {
+        box.style.color = 'var(--opp)';
+        box.textContent = `⚠️ ${advice.error}`;
+        return;
+      }
+      box.style.color = 'var(--text)';
+      const tools = (advice.tool_calls_used && advice.tool_calls_used.length)
+        ? `\n\n[MCP 工具調用: ${advice.tool_calls_used.map(tc => typeof tc === 'string' ? tc : (tc.tool || 'unknown')).join(' → ')} | ${advice.model} | ${advice.elapsed_ms}ms | T${advice.turn}]`
+        : `\n\n[${advice.model} | ${advice.elapsed_ms}ms | T${advice.turn}]`;
+      box.textContent = (advice.text || '') + tools;
+    }
+
+    async function triggerAiAdvice() {
+      renderAiAdvice(null, true);
+      const r = await fetch('/api/llm/advise', { method: 'POST' });
+      const advice = await r.json();
+      renderAiAdvice(advice, false);
+    }
+
+    async function loadMcpInfo() {
+      try {
+        const info = await fetch('/api/mcp/info').then(r => r.json());
+        document.getElementById('mcpInfoPre').textContent =
+          `# HTTP / SSE 獨立服務啟動命令:\n${info.http_command}\n# Endpoint: ${info.http_url}\n\n# Claude Desktop / Cursor MCP 配置:\n` +
+          JSON.stringify(info.claude_desktop_snippet, null, 2);
+      } catch (_) { }
+    }
+
     // Boot
     loadCatalog();
+    loadTeams();
+    loadLlmConfig();
+    loadMcpInfo();
     fetch('/api/status').then(r => r.json()).then(renderSnapshot);
     const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${wsProto}//${location.host}/ws/live`);
     ws.onmessage = e => renderSnapshot(JSON.parse(e.data));
   </script>
 </body>
+
 </html>

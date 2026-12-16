@@ -18,13 +18,27 @@ _SPREAD_LABELS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _format_sp_spread(raw_spread: str, lang: str = "zh-Hant") -> str:
-    """Format Champions training spread like '20-00-20-00-02-00' into localized stat labels."""
-    labels = _SPREAD_LABELS.get(lang, _SPREAD_LABELS["zh-Hant"])
+_STAT_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")
+
+
+def _parse_hex_sp_spread(raw_spread: str) -> dict[str, int]:
+    """Parse Champions hex SP spread like '20-00-14-00-0e-00' -> {'hp':32,'atk':0,'def':20,'spa':0,'spd':14,'spe':0}."""
     parts = raw_spread.split("-")
     if len(parts) != 6:
+        return {}
+    try:
+        return {k: int(v, 16) for k, v in zip(_STAT_KEYS, parts)}
+    except ValueError:
+        return {}
+
+
+def _format_sp_spread(raw_spread: str, lang: str = "zh-Hant") -> str:
+    """Format Champions hex training spread like '20-00-14-00-0e-00' into decimal localized stat labels."""
+    labels = _SPREAD_LABELS.get(lang, _SPREAD_LABELS["zh-Hant"])
+    parsed = _parse_hex_sp_spread(raw_spread)
+    if not parsed:
         return raw_spread
-    nonzero = [f"{lbl}{int(val)}" for lbl, val in zip(labels, parts) if val.isdigit() and int(val) > 0]
+    nonzero = [f"{lbl}{parsed[k]}" for lbl, k in zip(labels, _STAT_KEYS) if parsed[k] > 0]
     return " / ".join(nonzero) if nonzero else raw_spread
 
 
@@ -162,7 +176,12 @@ class MetaStatsStore:
             natures_out.append({"id": nid, "name": na.label(lang) if na else f"Nature#{nid}", "usage_pct": float(pct_str)})
 
         spreads_out = [
-            {"raw": sp, "label": _format_sp_spread(sp, lang=lang), "usage_pct": float(pct_str)}
+            {
+                "raw": sp,
+                "label": _format_sp_spread(sp, lang=lang),
+                "sp_values": _parse_hex_sp_spread(sp),
+                "usage_pct": float(pct_str),
+            }
             for sp, pct_str in raw.get("trai", [])[:5]
         ]
 

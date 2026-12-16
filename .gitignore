@@ -1,4 +1,6 @@
 .venv/
+.env
+.env.local
 __pycache__/
 *.pyc
 *.pyo
@@ -9,6 +11,7 @@ build/
 data/battles.db
 data/meta_cache/*.json
 data/captures/
+configs/llm_config.local.yaml
 source/*.apks
 *.h264
 *.mp4

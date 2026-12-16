@@ -31,6 +31,13 @@ _OCR_CHAR_NORM = str.maketrans(
         "击": "擊",
         "撃": "擊",
         "袭": "襲",
+        "街": "衝",
+        "惠": "惡",
+        "豫": "釁",
+        "骤": "釁",
+        "租": "粗",
+        "居": "膚",
+        "模": "樸",
         "撑": "撐",
         "闪": "閃",
         "宝": "寶",
@@ -95,6 +102,8 @@ _OCR_CHAR_NORM = str.maketrans(
 def normalize_ocr_text(text: str) -> str:
     """Normalize whitespace and frequent Traditional/Simplified OCR confusions."""
     cleaned = re.sub(r"[\s·•・`~_|]+", "", text or "")
+    # Note: str.maketrans only accepts single-char keys; apply multi-char OCR fixes first
+    cleaned = cleaned.replace("威泰", "威嚇")
     return cleaned.translate(_OCR_CHAR_NORM)
 
 
@@ -145,6 +154,8 @@ class MoveEntry:
     pp: int
     ja: str = ""
     ko: str = ""
+    priority: int = 0
+    target: str = "single"
 
     def label(self, lang: str = "zh-Hant") -> str:
         return _pick_lang(lang, self.zh_hant, self.zh_hans, self.en, self.ja, self.ko)
@@ -215,6 +226,8 @@ class PokedexDB:
                 category=m["category"],
                 power=m["power"],
                 pp=m["pp"],
+                priority=int(m.get("priority", 0) or 0),
+                target=m.get("target", "single") or "single",
             )
             for m in raw["moves"]
         ]
@@ -304,6 +317,28 @@ class PokedexDB:
     def move_label(self, canonical_zh_hant: str, lang: str = "zh-Hant") -> str:
         ent = self.move_by_name.get(canonical_zh_hant)
         return ent.label(lang) if ent else canonical_zh_hant
+
+    def get_nature_by_arrows(self, plus_stat: str | None, minus_stat: str | None) -> NatureEntry | None:
+        """Look up NatureEntry from boosted (+) and lowered (-) stat keys ('atk','def','spa','spd','spe')."""
+        if plus_stat == minus_stat:
+            # Neutral nature (all 5 neutral natures have plus=None, minus=None; return 勤奮/Hardy as canonical neutral)
+            for n in self.natures:
+                if n.plus is None and n.minus is None:
+                    return n
+            return None
+        for n in self.natures:
+            if n.plus == plus_stat and n.minus == minus_stat:
+                return n
+        return None
+
+    def match_nature(self, raw_name: str, min_score: float = 0.55) -> tuple[NatureEntry | None, float]:
+        cleaned = re.sub(r"[！!。，,\s]+$", "", raw_name or "").strip()
+        table: list[tuple[str, object]] = []
+        for n in self.natures:
+            for v in (n.zh_hant, n.zh_hans, n.en, n.ja, n.ko):
+                if v:
+                    table.append((normalize_ocr_text(v).lower(), n))
+        return self._best_match(cleaned, table, min_score=min_score)
 
     @staticmethod
     def _load_layered_data(

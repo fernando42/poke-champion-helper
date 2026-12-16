@@ -59,6 +59,19 @@ STAT_ID_MAP: dict[int, str] = {
     6: "spe",
 }
 
+MOVE_TARGET_MAP: dict[int, str] = {
+    3: "ally",
+    4: "users_field",
+    6: "opponents_field",
+    7: "user",
+    9: "all_other_pokemon",
+    10: "single",
+    11: "all_opponents",
+    12: "entire_field",
+    13: "user_and_allies",
+    14: "all_pokemon",
+}
+
 NATURES_STATIC: list[dict[str, Any]] = [
     {"id": 0, "zh_hant": "勤奮", "zh_hans": "勤奋", "en": "Hardy", "ja": "がんばりや", "ko": "노력", "plus": None, "minus": None},
     {"id": 1, "zh_hant": "怕寂寞", "zh_hans": "怕寂寞", "en": "Lonely", "ja": "さみしがり", "ko": "외로움", "plus": "atk", "minus": "def"},
@@ -230,6 +243,8 @@ def build_structured_catalog(
         power = int(r["power"]) if r.get("power") else 0
         accuracy = int(r["accuracy"]) if r.get("accuracy") else None
         pp = int(r["pp"]) if r.get("pp") else 5
+        priority = int(r["priority"]) if r.get("priority") else 0
+        target = MOVE_TARGET_MAP.get(int(r["target_id"]) if r.get("target_id") else 10, "single")
         names = move_names.get(mid, {})
         zh_hant = names.get(LANG_ZH_HANT) or names.get(LANG_EN) or r["identifier"]
         zh_hans = names.get(LANG_ZH_HANS) or zh_hant
@@ -249,6 +264,8 @@ def build_structured_catalog(
                 "power": power,
                 "accuracy": accuracy,
                 "pp": pp,
+                "priority": priority,
+                "target": target,
             }
         )
 

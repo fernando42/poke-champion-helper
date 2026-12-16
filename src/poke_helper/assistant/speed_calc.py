@@ -12,6 +12,20 @@ def calc_lv50_stat(base: int, iv: int = 31, ev: int = 0, nature_mult: float = 1.
     return int(math.floor(raw * nature_mult))
 
 
+def calc_champions_hp(base_hp: int, sp: int = 0) -> int:
+    """Pokémon Champions Level 50 HP formula using 0-32 Training SP (IV=31 equivalent)."""
+    if base_hp == 1:
+        return 1
+    sp_clamped = max(0, min(32, int(sp)))
+    return base_hp + 75 + sp_clamped
+
+
+def calc_champions_stat(base: int, sp: int = 0, nature_mult: float = 1.0) -> int:
+    """Pokémon Champions Level 50 non-HP stat formula using 0-32 Training SP."""
+    sp_clamped = max(0, min(32, int(sp)))
+    return int(math.floor((base + 20 + sp_clamped) * nature_mult))
+
+
 def stage_multiplier(stage: int) -> float:
     stage = max(-6, min(6, stage))
     if stage >= 0:
@@ -44,8 +58,9 @@ class SpeedBenchmarks:
     max_neutral: int
     max_positive: int
     max_scarf: int
+    exact_speed: int | None = None
 
-    def to_dict(self) -> dict[str, int | str]:
+    def to_dict(self) -> dict[str, int | str | None]:
         return {
             "name": self.name,
             "base_speed": self.base_speed,
@@ -53,6 +68,7 @@ class SpeedBenchmarks:
             "max_neutral": self.max_neutral,
             "max_positive": self.max_positive,
             "max_scarf": self.max_scarf,
+            "exact_speed": self.exact_speed,
         }
 
 
@@ -78,11 +94,18 @@ def compute_speed_benchmarks(
     stage: int = 0,
     tailwind: bool = False,
     paralyzed: bool = False,
+    exact_speed: int | None = None,
+    choice_scarf: bool = False,
 ) -> SpeedBenchmarks:
     s0 = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 0, 1.0), stage, tailwind, paralyzed)
     s252 = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 252, 1.0), stage, tailwind, paralyzed)
     s252p = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 252, 1.1), stage, tailwind, paralyzed)
     s_scarf = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 252, 1.1), stage, tailwind, paralyzed, choice_scarf=True)
+    eff_exact = (
+        apply_speed_modifiers(exact_speed, stage, tailwind, paralyzed, choice_scarf=choice_scarf)
+        if exact_speed is not None
+        else None
+    )
     return SpeedBenchmarks(
         name=name,
         base_speed=base_speed,
@@ -90,6 +113,7 @@ def compute_speed_benchmarks(
         max_neutral=s252,
         max_positive=s252p,
         max_scarf=s_scarf,
+        exact_speed=eff_exact,
     )
 
 
@@ -105,11 +129,43 @@ def compare_speed_tiers(
     player_paralyzed: bool = False,
     opp_paralyzed: bool = False,
     trick_room: bool = False,
+    player_exact_speed: int | None = None,
+    player_choice_scarf: bool = False,
 ) -> SpeedTierComparison:
-    p = compute_speed_benchmarks(player_name, player_base_spe, player_stage, player_tailwind, player_paralyzed)
+    p = compute_speed_benchmarks(
+        player_name,
+        player_base_spe,
+        player_stage,
+        player_tailwind,
+        player_paralyzed,
+        exact_speed=player_exact_speed,
+        choice_scarf=player_choice_scarf,
+    )
     o = compute_speed_benchmarks(opp_name, opp_base_spe, opp_stage, opp_tailwind, opp_paralyzed)
 
-    if trick_room:
+    if p.exact_speed is not None:
+        my_spe = p.exact_speed
+        if trick_room:
+            if my_spe < o.uninvested:
+                verdict = f"戲法空間下：我方實速 ({my_spe}) 慢於對手無速 ({o.uninvested})，必定先手"
+            elif my_spe > o.max_positive:
+                verdict = f"戲法空間下：我方實速 ({my_spe}) 快於對手極速 ({o.max_positive})，必定後手"
+            else:
+                verdict = f"戲法空間下：我方實速 ({my_spe}) 對比對手區間 ({o.uninvested}–{o.max_positive})"
+        else:
+            if my_spe > o.max_positive:
+                verdict = f"我方實速 ({my_spe}) 快過對手極速 ({o.max_positive})（需防對手圍巾 {o.max_scarf}）"
+            elif my_spe == o.max_positive:
+                verdict = f"我方實速 ({my_spe}) 與對手極速 ({o.max_positive}) 同速"
+            elif my_spe > o.max_neutral:
+                verdict = f"我方實速 ({my_spe}) 快過對手滿速 ({o.max_neutral})，慢於極速 ({o.max_positive})"
+            elif my_spe > o.uninvested:
+                verdict = f"我方實速 ({my_spe}) 快過對手無速 ({o.uninvested})，慢於滿速 ({o.max_neutral})"
+            elif my_spe == o.uninvested:
+                verdict = f"我方實速 ({my_spe}) 與對手無速 ({o.uninvested}) 同速"
+            else:
+                verdict = f"對手無速 ({o.uninvested}) 仍快過我方實速 ({my_spe})"
+    elif trick_room:
         if p.max_positive < o.uninvested:
             verdict = "戲法空間下：我方必先手"
         elif o.max_positive < p.uninvested:
