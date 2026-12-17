@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 def calc_lv50_stat(base: int, iv: int = 31, ev: int = 0, nature_mult: float = 1.0) -> int:
@@ -39,13 +39,17 @@ def apply_speed_modifiers(
     tailwind: bool = False,
     paralyzed: bool = False,
     choice_scarf: bool = False,
+    item_speed_mult: float = 1.0,
+    ability_speed_mult: float = 1.0,
+    ignore_paralysis_drop: bool = False,
 ) -> int:
     val = float(speed) * stage_multiplier(stage)
-    if choice_scarf:
-        val *= 1.5
+    eff_item_mult = 1.5 if choice_scarf and item_speed_mult == 1.0 else item_speed_mult
+    val *= eff_item_mult
+    val *= ability_speed_mult
     if tailwind:
         val *= 2.0
-    if paralyzed:
+    if paralyzed and not ignore_paralysis_drop:
         val *= 0.5
     return int(math.floor(val))
 
@@ -59,9 +63,11 @@ class SpeedBenchmarks:
     max_positive: int
     max_scarf: int
     exact_speed: int | None = None
+    active_modifiers: list[str] = field(default_factory=list)
+    is_mega_preview: bool = False
 
-    def to_dict(self) -> dict[str, int | str | None]:
-        return {
+    def to_dict(self) -> dict:
+        out: dict = {
             "name": self.name,
             "base_speed": self.base_speed,
             "uninvested": self.uninvested,
@@ -70,6 +76,11 @@ class SpeedBenchmarks:
             "max_scarf": self.max_scarf,
             "exact_speed": self.exact_speed,
         }
+        if self.active_modifiers:
+            out["active_modifiers"] = list(self.active_modifiers)
+        if self.is_mega_preview:
+            out["is_mega_preview"] = True
+        return out
 
 
 @dataclass
@@ -96,13 +107,56 @@ def compute_speed_benchmarks(
     paralyzed: bool = False,
     exact_speed: int | None = None,
     choice_scarf: bool = False,
+    item_speed_mult: float = 1.0,
+    ability_speed_mult: float = 1.0,
+    ignore_paralysis_drop: bool = False,
+    active_modifiers: list[str] | None = None,
+    is_mega_preview: bool = False,
 ) -> SpeedBenchmarks:
-    s0 = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 0, 1.0), stage, tailwind, paralyzed)
-    s252 = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 252, 1.0), stage, tailwind, paralyzed)
-    s252p = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 252, 1.1), stage, tailwind, paralyzed)
-    s_scarf = apply_speed_modifiers(calc_lv50_stat(base_speed, 31, 252, 1.1), stage, tailwind, paralyzed, choice_scarf=True)
+    s0 = apply_speed_modifiers(
+        calc_lv50_stat(base_speed, 31, 0, 1.0),
+        stage,
+        tailwind,
+        paralyzed,
+        ability_speed_mult=ability_speed_mult,
+        ignore_paralysis_drop=ignore_paralysis_drop,
+    )
+    s252 = apply_speed_modifiers(
+        calc_lv50_stat(base_speed, 31, 252, 1.0),
+        stage,
+        tailwind,
+        paralyzed,
+        ability_speed_mult=ability_speed_mult,
+        ignore_paralysis_drop=ignore_paralysis_drop,
+    )
+    s252p = apply_speed_modifiers(
+        calc_lv50_stat(base_speed, 31, 252, 1.1),
+        stage,
+        tailwind,
+        paralyzed,
+        ability_speed_mult=ability_speed_mult,
+        ignore_paralysis_drop=ignore_paralysis_drop,
+    )
+    s_scarf = apply_speed_modifiers(
+        calc_lv50_stat(base_speed, 31, 252, 1.1),
+        stage,
+        tailwind,
+        paralyzed,
+        choice_scarf=True,
+        ability_speed_mult=ability_speed_mult,
+        ignore_paralysis_drop=ignore_paralysis_drop,
+    )
     eff_exact = (
-        apply_speed_modifiers(exact_speed, stage, tailwind, paralyzed, choice_scarf=choice_scarf)
+        apply_speed_modifiers(
+            exact_speed,
+            stage,
+            tailwind,
+            paralyzed,
+            choice_scarf=choice_scarf,
+            item_speed_mult=item_speed_mult,
+            ability_speed_mult=ability_speed_mult,
+            ignore_paralysis_drop=ignore_paralysis_drop,
+        )
         if exact_speed is not None
         else None
     )
@@ -114,6 +168,8 @@ def compute_speed_benchmarks(
         max_positive=s252p,
         max_scarf=s_scarf,
         exact_speed=eff_exact,
+        active_modifiers=list(active_modifiers or []),
+        is_mega_preview=is_mega_preview,
     )
 
 
@@ -131,6 +187,14 @@ def compare_speed_tiers(
     trick_room: bool = False,
     player_exact_speed: int | None = None,
     player_choice_scarf: bool = False,
+    player_item_speed_mult: float = 1.0,
+    opp_item_speed_mult: float = 1.0,
+    player_ability_speed_mult: float = 1.0,
+    opp_ability_speed_mult: float = 1.0,
+    player_ignore_paralysis: bool = False,
+    opp_ignore_paralysis: bool = False,
+    player_modifiers: list[str] | None = None,
+    opp_modifiers: list[str] | None = None,
 ) -> SpeedTierComparison:
     p = compute_speed_benchmarks(
         player_name,
@@ -140,8 +204,22 @@ def compare_speed_tiers(
         player_paralyzed,
         exact_speed=player_exact_speed,
         choice_scarf=player_choice_scarf,
+        item_speed_mult=player_item_speed_mult,
+        ability_speed_mult=player_ability_speed_mult,
+        ignore_paralysis_drop=player_ignore_paralysis,
+        active_modifiers=player_modifiers,
     )
-    o = compute_speed_benchmarks(opp_name, opp_base_spe, opp_stage, opp_tailwind, opp_paralyzed)
+    o = compute_speed_benchmarks(
+        opp_name,
+        opp_base_spe,
+        opp_stage,
+        opp_tailwind,
+        opp_paralyzed,
+        item_speed_mult=opp_item_speed_mult,
+        ability_speed_mult=opp_ability_speed_mult,
+        ignore_paralysis_drop=opp_ignore_paralysis,
+        active_modifiers=opp_modifiers,
+    )
 
     if p.exact_speed is not None:
         my_spe = p.exact_speed

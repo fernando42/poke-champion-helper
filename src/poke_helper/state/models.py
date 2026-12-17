@@ -55,6 +55,10 @@ class PokemonBattleState(BaseModel):
     ability: str | None = None
     moves: list[RevealedMove] = Field(default_factory=list)
     stat_stages: dict[str, int] = Field(default_factory=dict)
+    sp_spread: dict[str, int] = Field(default_factory=dict)
+    base_species: str | None = None
+    item_consumed: bool = False
+    volatile_effects: list[str] = Field(default_factory=list)
     exact_stats: dict[str, int] = Field(default_factory=dict)
     nature: str | None = None
     notes: str = ""
@@ -80,8 +84,17 @@ class FieldState(BaseModel):
     terrain: str | None = None
     terrain_turns: str | None = None
     trick_room: bool = False
+    trick_room_turns: int | None = None
     player_tailwind: bool = False
+    player_tailwind_turns: int | None = None
     opponent_tailwind: bool = False
+    opponent_tailwind_turns: int | None = None
+    player_reflect: bool = False
+    player_light_screen: bool = False
+    player_aurora_veil: bool = False
+    opponent_reflect: bool = False
+    opponent_light_screen: bool = False
+    opponent_aurora_veil: bool = False
 
 
 class OperationEvent(BaseModel):

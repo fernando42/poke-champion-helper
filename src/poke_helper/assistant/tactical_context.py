@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from poke_helper.assistant.battle_mechanics import (
+    resolve_mega_evolution,
+    resolve_speed_modifiers,
+)
 from poke_helper.assistant.damage_calc import calculate_damage
 from poke_helper.assistant.pokedex_data import PokedexDB
+from poke_helper.assistant.speed_calc import apply_speed_modifiers
 from poke_helper.assistant.type_chart import defensive_profile
 from poke_helper.state.models import BattleSession, PokemonBattleState
 from poke_helper.state.team_store import UserTeam
@@ -43,27 +48,79 @@ def build_tactical_context(
     player_active_names = list(session.player_actives) or ([session.player_active] if session.player_active else [])
     opp_active_names = list(session.opponent_actives) or ([session.opponent_active] if session.opponent_active else [])
 
-    # 1. My active Pokémon (with exact stats, item, ability, moves, status)
+    # 1. My active Pokémon (with exact stats, item, ability, moves, status, Mega preview & effective speed)
     my_active: list[dict[str, Any]] = []
+    my_mega_cache: dict[str, dict[str, Any]] = {}
     for pname in player_active_names:
         mon = session.player_team.get(pname)
         if not mon:
             continue
         p_ent = db.pokemon_by_name.get(mon.name)
-        my_active.append(
-            {
-                "name": p_ent.label(lang) if p_ent else mon.name,
-                "types": [db.type_label(t, lang) for t in p_ent.types] if p_ent else [],
-                "is_selecting_command": mon.name == session.selecting_pokemon,
-                "hp": f"{mon.hp_current}/{mon.hp_max} ({mon.hp_pct}%)" if mon.hp_current is not None else f"{mon.hp_pct}%",
-                "status": mon.status,
-                "item": mon.item,
-                "ability": mon.ability,
-                "nature": mon.nature,
-                "exact_stats": mon.exact_stats,
-                "moves": _summarize_moves(mon, db, lang),
-            }
+        spd_mod = resolve_speed_modifiers(
+            item=mon.item,
+            ability=mon.ability,
+            status=mon.status,
+            weather=session.field.weather,
+            terrain=session.field.terrain,
+            stage=mon.stat_stages.get("spe", 0),
+            tailwind=session.field.player_tailwind,
+            item_consumed=mon.item_consumed,
+            volatile_effects=mon.volatile_effects,
         )
+        base_spe = mon.exact_stats.get("spe")
+        eff_spe = (
+            apply_speed_modifiers(
+                base_spe,
+                stage=mon.stat_stages.get("spe", 0),
+                tailwind=session.field.player_tailwind,
+                paralyzed=spd_mod["paralyzed"],
+                item_speed_mult=spd_mod["item_mult"],
+                ability_speed_mult=spd_mod["ability_mult"],
+                ignore_paralysis_drop=spd_mod["ignore_paralysis_drop"],
+            )
+            if base_spe is not None
+            else None
+        )
+        mega_preview = None
+        if p_ent and not mon.is_mega:
+            m_info = resolve_mega_evolution(
+                base_entry=p_ent,
+                item_name=mon.item,
+                sp_spread=mon.sp_spread,
+                nature_name=mon.nature,
+                db=db,
+                fallback_base_stats=mon.exact_stats,
+                lang=lang,
+            )
+            if m_info is not None:
+                my_mega_cache[mon.name] = m_info
+                mega_preview = {
+                    "name": m_info["label"],
+                    "canonical_name": m_info["name"],
+                    "types": [db.type_label(t, lang) for t in m_info["types"]],
+                    "exact_stats": m_info["exact_stats"],
+                }
+        entry_active: dict[str, Any] = {
+            "name": p_ent.label(lang) if p_ent else mon.name,
+            "types": [db.type_label(t, lang) for t in p_ent.types] if p_ent else [],
+            "is_selecting_command": mon.name == session.selecting_pokemon,
+            "is_mega": mon.is_mega,
+            "hp": f"{mon.hp_current}/{mon.hp_max} ({mon.hp_pct}%)" if mon.hp_current is not None else f"{mon.hp_pct}%",
+            "status": mon.status,
+            "item": mon.item,
+            "item_consumed": mon.item_consumed,
+            "ability": mon.ability,
+            "nature": mon.nature,
+            "stat_stages": dict(mon.stat_stages),
+            "volatile_effects": list(mon.volatile_effects),
+            "exact_stats": mon.exact_stats,
+            "effective_speed": eff_spe,
+            "speed_modifiers": spd_mod["labels"],
+            "moves": _summarize_moves(mon, db, lang),
+        }
+        if mega_preview is not None:
+            entry_active["mega_preview"] = mega_preview
+        my_active.append(entry_active)
 
     # 2. My bench Pokémon (from active battle session + bound UserTeam)
     my_bench: list[dict[str, Any]] = []
@@ -73,39 +130,77 @@ def build_tactical_context(
             continue
         seen_bench.add(mon.name)
         p_ent = db.pokemon_by_name.get(mon.name)
-        my_bench.append(
-            {
-                "name": p_ent.label(lang) if p_ent else mon.name,
-                "types": [db.type_label(t, lang) for t in p_ent.types] if p_ent else [],
-                "hp": f"{mon.hp_current}/{mon.hp_max} ({mon.hp_pct}%)" if mon.hp_current is not None else f"{mon.hp_pct}%",
-                "status": mon.status,
-                "item": mon.item,
-                "ability": mon.ability,
-                "nature": mon.nature,
-                "exact_stats": mon.exact_stats,
-                "moves": [m["name"] for m in _summarize_moves(mon, db, lang)],
-                "notes": mon.notes,
-            }
-        )
+        mega_preview = None
+        if p_ent and not mon.is_mega:
+            m_info = resolve_mega_evolution(
+                base_entry=p_ent,
+                item_name=mon.item,
+                sp_spread=mon.sp_spread,
+                nature_name=mon.nature,
+                db=db,
+                fallback_base_stats=mon.exact_stats,
+                lang=lang,
+            )
+            if m_info is not None:
+                mega_preview = {
+                    "name": m_info["label"],
+                    "types": [db.type_label(t, lang) for t in m_info["types"]],
+                    "exact_stats": m_info["exact_stats"],
+                }
+        b_item: dict[str, Any] = {
+            "name": p_ent.label(lang) if p_ent else mon.name,
+            "types": [db.type_label(t, lang) for t in p_ent.types] if p_ent else [],
+            "hp": f"{mon.hp_current}/{mon.hp_max} ({mon.hp_pct}%)" if mon.hp_current is not None else f"{mon.hp_pct}%",
+            "status": mon.status,
+            "item": mon.item,
+            "item_consumed": mon.item_consumed,
+            "ability": mon.ability,
+            "nature": mon.nature,
+            "exact_stats": mon.exact_stats,
+            "moves": [m["name"] for m in _summarize_moves(mon, db, lang)],
+            "notes": mon.notes,
+        }
+        if mega_preview is not None:
+            b_item["mega_preview"] = mega_preview
+        my_bench.append(b_item)
     if active_team:
         for member in active_team.members:
             if member.species in seen_bench:
                 continue
             seen_bench.add(member.species)
             p_ent = db.pokemon_by_name.get(member.species)
-            my_bench.append(
-                {
-                    "name": p_ent.label(lang) if p_ent else member.species,
-                    "types": [db.type_label(t, lang) for t in p_ent.types] if p_ent else [],
-                    "hp": "100% (未上場)",
-                    "item": member.item,
-                    "ability": member.ability,
-                    "nature": member.nature,
-                    "exact_stats": member.stats.to_plain_dict(),
-                    "moves": [db.move_label(mv, lang) for mv in member.moves],
-                    "notes": member.notes,
-                }
+            plain_stats = member.stats.to_plain_dict()
+            m_info = (
+                resolve_mega_evolution(
+                    base_entry=p_ent,
+                    item_name=member.item,
+                    sp_spread=member.sp_spread.to_plain_dict(),
+                    nature_name=member.nature,
+                    db=db,
+                    fallback_base_stats=plain_stats,
+                    lang=lang,
+                )
+                if p_ent
+                else None
             )
+            b_item = {
+                "name": p_ent.label(lang) if p_ent else member.species,
+                "types": [db.type_label(t, lang) for t in p_ent.types] if p_ent else [],
+                "hp": "100% (未上場)",
+                "item": member.item,
+                "ability": member.ability,
+                "nature": member.nature,
+                "exact_stats": plain_stats,
+                "moves": [db.move_label(mv, lang) for mv in member.moves],
+                "notes": member.notes,
+            }
+            if m_info is not None:
+                b_item["mega_preview"] = {
+                    "name": m_info["label"],
+                    "types": [db.type_label(t, lang) for t in m_info["types"]],
+                    "exact_stats": m_info["exact_stats"],
+                }
+            my_bench.append(b_item)
 
     # 3. Opponent active Pokémon + pdetail unrevealed move/item predictions
     meta_by_name = {m.get("pokemon_name"): m for m in (advice.get("opponent_metas") or [])}
@@ -125,8 +220,11 @@ def build_tactical_context(
                 "weaknesses": {k: [db.type_label(t, lang) for t in v] for k, v in weak.items() if v},
                 "hp_pct": mon.hp_pct,
                 "status": mon.status,
+                "stat_stages": dict(mon.stat_stages),
                 "revealed_item": mon.item,
+                "item_consumed": mon.item_consumed,
                 "revealed_ability": mon.ability,
+                "volatile_effects": list(mon.volatile_effects),
                 "revealed_moves": _summarize_moves(mon, db, lang),
                 "pdetail_predicted_unrevealed_moves": [
                     {"name": x["name"], "usage_pct": x["usage_pct"]}
@@ -174,11 +272,14 @@ def build_tactical_context(
                 stat_k = "atk" if m_ent.category == "physical" else "spa"
                 def_k = "def" if m_ent.category == "physical" else "spd"
                 is_spread = session.format == "doubles" and m_ent.target in ("all_opponents", "all_other_pokemon")
-                mv_item_mult = 1.3 if pm.item == "生命寶珠" else (
-                    1.5 if (pm.item == "講究頭帶" and m_ent.category == "physical") or (pm.item == "講究眼鏡" and m_ent.category == "special") else 1.0
+                has_screen = (
+                    (session.field.opponent_reflect or session.field.opponent_aurora_veil)
+                    if m_ent.category == "physical"
+                    else (session.field.opponent_light_screen or session.field.opponent_aurora_veil)
                 )
                 dmg = calculate_damage(
                     move_name=m_ent.label(lang),
+                    canonical_move_name=m_ent.zh_hant,
                     move_type=m_ent.type,
                     move_category=m_ent.category,
                     move_power=m_ent.power,
@@ -188,14 +289,26 @@ def build_tactical_context(
                     defender_base_hp=o_ent.base_stats["hp"],
                     defender_base_defense=o_ent.base_stats[def_k],
                     attacker_stat_override=pm.exact_stats.get(stat_k),
+                    defender_def_override=om.exact_stats.get(def_k) if om.exact_stats else None,
+                    defender_hp_override=om.hp_max,
+                    attacker_stage=pm.stat_stages.get(stat_k, 0),
+                    defender_stage=om.stat_stages.get(def_k, 0),
                     weather=session.field.weather,
                     terrain=session.field.terrain,
+                    has_screen=has_screen,
                     battle_format=session.format,
-                    defender_assault_vest=(om.item == "突擊背心"),
                     defender_current_hp_pct=om.hp_pct,
-                    item_mult=mv_item_mult,
                     is_doubles_spread=is_spread,
-                    is_burned=(pm.status == "灼傷"),
+                    attacker_item=pm.item,
+                    defender_item=om.item,
+                    attacker_ability=pm.ability,
+                    defender_ability=om.ability,
+                    attacker_status=pm.status,
+                    defender_status=om.status,
+                    attacker_item_consumed=pm.item_consumed,
+                    defender_item_consumed=om.item_consumed,
+                    attacker_volatiles=pm.volatile_effects,
+                    defender_volatiles=om.volatile_effects,
                 )
                 entry: dict[str, Any] = {
                     "attacker": p_ent.label(lang),
@@ -207,8 +320,49 @@ def build_tactical_context(
                     "ko_summary": dmg.ko_summary,
                     "is_spread_0_75x": is_spread,
                 }
+                if dmg.applied_modifiers:
+                    entry["applied_modifiers"] = dmg.applied_modifiers
                 if dmg.ko_at_current_hp:
                     entry["ko_at_current_hp"] = dmg.ko_at_current_hp
+                m_info = my_mega_cache.get(pm.name)
+                if m_info is not None:
+                    m_ent_mega = m_info["entry"]
+                    m_dmg = calculate_damage(
+                        move_name=m_ent.label(lang),
+                        canonical_move_name=m_ent.zh_hant,
+                        move_type=m_ent.type,
+                        move_category=m_ent.category,
+                        move_power=m_ent.power,
+                        attacker_types=m_ent_mega.types,
+                        attacker_base_offense=m_ent_mega.base_stats[stat_k],
+                        defender_types=o_ent.types,
+                        defender_base_hp=o_ent.base_stats["hp"],
+                        defender_base_defense=o_ent.base_stats[def_k],
+                        attacker_stat_override=m_info["exact_stats"].get(stat_k),
+                        defender_def_override=om.exact_stats.get(def_k) if om.exact_stats else None,
+                        defender_hp_override=om.hp_max,
+                        attacker_stage=pm.stat_stages.get(stat_k, 0),
+                        defender_stage=om.stat_stages.get(def_k, 0),
+                        weather=session.field.weather,
+                        terrain=session.field.terrain,
+                        has_screen=has_screen,
+                        battle_format=session.format,
+                        defender_current_hp_pct=om.hp_pct,
+                        is_doubles_spread=is_spread,
+                        attacker_item=None,
+                        defender_item=om.item,
+                        attacker_ability=pm.ability,
+                        defender_ability=om.ability,
+                        attacker_status=pm.status,
+                        defender_status=om.status,
+                        attacker_item_consumed=False,
+                        defender_item_consumed=om.item_consumed,
+                        attacker_volatiles=pm.volatile_effects,
+                        defender_volatiles=om.volatile_effects,
+                    )
+                    entry["mega_name"] = m_ent_mega.label(lang)
+                    entry["mega_pct_range"] = f"{m_dmg.min_pct}%-{m_dmg.max_pct}%"
+                    entry["mega_ko_summary"] = m_dmg.ko_at_current_hp or m_dmg.ko_summary
                 damage_matrix.append(entry)
 
     effective_format = session.format

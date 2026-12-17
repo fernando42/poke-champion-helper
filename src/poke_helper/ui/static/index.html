@@ -372,6 +372,143 @@
       line-height: 1.55;
       white-space: pre-wrap;
     }
+
+    .llm-log-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .llm-log-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .llm-trace-list {
+      max-height: 76vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+
+    .llm-trace-item {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--good);
+      border-radius: 9px;
+      padding: 10px;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+
+    .llm-trace-item:hover {
+      border-color: var(--accent);
+    }
+
+    .llm-trace-item.active {
+      border-color: var(--accent);
+      background: #1d2a44;
+      box-shadow: 0 0 0 1px rgba(88, 166, 255, .35);
+    }
+
+    .llm-trace-item.status-error {
+      border-left-color: var(--opp);
+    }
+
+    .llm-trace-preview {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .llm-detail-col {
+      min-width: 0;
+    }
+
+    .llm-bf-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .llm-bf-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .llm-thought-box {
+      background: #0a101d;
+      border: 1px solid rgba(167, 139, 250, .35);
+      border-left: 3px solid #a78bfa;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 360px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .llm-advice-highlight {
+      background: rgba(52, 211, 153, .1);
+      border: 1px solid rgba(52, 211, 153, .45);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .llm-advice-highlight.is-error {
+      background: rgba(255, 93, 122, .12);
+      border-color: var(--opp);
+      color: #ffb4c2;
+    }
+
+    .llm-round-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .llm-tool-card {
+      background: #0c121e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+
+    .llm-frame-img {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .llm-pre-wrap {
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 380px;
+      overflow-y: auto;
+      margin: 6px 0 0 0;
+    }
   </style>
 </head>
 
@@ -393,11 +530,12 @@
         <option value="ja">日本語</option>
         <option value="ko">한국어</option>
       </select>
-      <button class="active-tab" onclick="switchTab('live', this)">即時對戰輔助</button>
-      <button onclick="switchTab('teams', this)">🎒 我的隊伍</button>
-      <button onclick="switchTab('calc', this)">傷害 / 逆推計算</button>
-      <button onclick="switchTab('roi', this)">ROI 視覺標定</button>
-      <button onclick="switchTab('history', this)">歷史復盤庫</button>
+      <button class="active-tab" data-tab="live" onclick="switchTab('live', this)">即時對戰輔助</button>
+      <button data-tab="teams" onclick="switchTab('teams', this)">🎒 我的隊伍</button>
+      <button data-tab="calc" onclick="switchTab('calc', this)">傷害 / 逆推計算</button>
+      <button data-tab="roi" onclick="switchTab('roi', this)">ROI 視覺標定</button>
+      <button data-tab="history" onclick="switchTab('history', this)">歷史復盤庫</button>
+      <button data-tab="llm-logs" onclick="switchTab('llm-logs', this)">🔍 AI 交互日誌</button>
     </div>
   </header>
 
@@ -406,7 +544,13 @@
     <section id="tab-live" class="view active">
       <div class="card">
         <div class="controls">
-          <button class="primary" onclick="startAdb()">▶ 啟動手機 ADB 硬件流 (1600×720 / 2FPS)</button>
+          <button class="primary" onclick="startAdb()">▶ 啟動手機 ADB 硬件流 (1600×720)</button>
+          <select id="adbFpsSelect" title="ADB 視頻採樣幀率">
+            <option value="2">2 FPS</option>
+            <option value="4">4 FPS</option>
+            <option value="5" selected>5 FPS (推薦)</option>
+            <option value="6">6 FPS</option>
+          </select>
           <button onclick="startReplayPrompt()">🎬 離線回放錄屏</button>
           <button class="danger" onclick="stopCapture()">■ 停止並存檔</button>
           <button onclick="resetSession()">↻ 開啟新對局</button>
@@ -475,6 +619,7 @@
               <button
                 onclick="document.getElementById('llmConfigPanel').open = !document.getElementById('llmConfigPanel').open">⚙️
                 OpenAI 接口配置</button>
+              <button onclick="openLlmLogsTab(currentState?.ai_advice?.trace_id || null)">🔍 查看本次思考與日誌</button>
             </div>
             <details id="llmConfigPanel" style="margin-bottom:10px;">
               <summary style="cursor:pointer;font-size:12px;color:var(--muted);">配置可選 OpenAI Compatible
@@ -607,6 +752,46 @@
         <pre id="historyDetail" style="display:none;margin-top:12px;"></pre>
       </div>
     </section>
+
+    <!-- TAB 5: LLM DEBUG LOG INSPECTOR -->
+    <section id="tab-llm-logs" class="view">
+      <div class="card">
+        <h3>
+          🔍 AI 大模型交互與場上狀態調試日誌
+          <span id="llmLogCountBadge" class="pill">共 0 條</span>
+        </h3>
+        <div class="controls" style="margin-bottom:0;">
+          <select id="llmLogSessionFilter" onchange="loadLlmTraces()" style="min-width:190px;">
+            <option value="">全部對局 Session</option>
+          </select>
+          <select id="llmLogStatusFilter" onchange="loadLlmTraces()">
+            <option value="">全部狀態</option>
+            <option value="ok">僅成功 (ok)</option>
+            <option value="error">僅報錯 (error)</option>
+          </select>
+          <input id="llmLogSearch" placeholder="搜索精靈 / 招式 / 模型 / 建議 / 報錯…" style="min-width:220px;flex:1;"
+            onkeydown="if(event.key==='Enter') loadLlmTraces()" />
+          <label style="font-size:12px;"><input type="checkbox" id="llmLogAutoFollow" checked /> 跟隨最新實時刷新</label>
+          <button class="primary" onclick="loadLlmTraces()">↻ 刷新</button>
+          <button onclick="openLlmLogsNewWindow()" title="在獨立瀏覽器標籤頁中打開以並排調試">↗ 新標籤頁打開</button>
+          <button class="danger" onclick="clearAllTraces()">🗑️ 清空日誌</button>
+        </div>
+      </div>
+
+      <div class="llm-log-layout">
+        <div class="card" style="margin-bottom:0;">
+          <h3>調用歷史列表</h3>
+          <div id="llmTraceList" class="llm-trace-list">
+            <div style="color:var(--muted);font-size:13px;">暫無 AI 調用記錄。</div>
+          </div>
+        </div>
+        <div id="llmTraceDetail" class="llm-detail-col">
+          <div class="card" style="color:var(--muted);font-size:13px;">
+            請從左側選擇一條大模型交互記錄，即可查看完整輸入 Prompt、模型思考過程（&lt;think&gt; / reasoning_content）、MCP 工具調用與返回結果、最終輸出，以及當時場上雙方陣容與戰況快照。
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <datalist id="pokeList"></datalist>
@@ -620,15 +805,52 @@
     let roiProfile = null;
     let roiImage = null;
     let dragStart = null;
+    let selectedTraceId = null;
+    let currentTraceDetail = null;
+    let lastSeenTraceId = null;
+    let fpsInitialized = false;
+
+    const STAGE_LABELS = { atk: '攻', def: '防', spa: '特攻', spd: '特防', spe: '速' };
+    function fmtStagePills(stages) {
+      if (!stages) return '';
+      return Object.entries(stages)
+        .filter(([, v]) => Number(v) !== 0)
+        .map(([k, v]) => `<span class="pill ${v > 0 ? 'live' : 'opp'}">${escHtml(STAGE_LABELS[k] || k)}${v > 0 ? '+' + v : v}</span>`)
+        .join('');
+    }
+    function fmtVolatilePills(vols) {
+      if (!vols || !vols.length) return '';
+      const map = { flash_fire: '🔥引火激活', unburden: '💨輕裝翻倍', booster_spe: '⚡驅勁速度' };
+      return vols.map(v => `<span class="pill live">${escHtml(map[v] || v)}</span>`).join('');
+    }
+
+    function escHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtTraceTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 19);
+      return d.toLocaleString('zh-CN', { hour12: false });
+    }
 
     function switchTab(name, btn) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active-tab'));
-      document.getElementById('tab-' + name).classList.add('active');
-      btn.classList.add('active-tab');
+      const viewEl = document.getElementById('tab-' + name);
+      if (viewEl) viewEl.classList.add('active');
+      const targetBtn = btn || document.querySelector(`.tabs button[data-tab="${name}"]`);
+      if (targetBtn) targetBtn.classList.add('active-tab');
       if (name === 'teams') loadTeams();
       if (name === 'history') loadHistoryList();
       if (name === 'roi') loadRoiConfig();
+      if (name === 'llm-logs') loadLlmTraces(selectedTraceId);
     }
 
     async function loadCatalog(lang) {
@@ -694,6 +916,14 @@
 
     function renderSnapshot(snap) {
       currentState = snap;
+      if (!fpsInitialized && snap.default_capture_fps) {
+        const fpsSel = document.getElementById('adbFpsSelect');
+        if (fpsSel) {
+          const val = String(Math.round(Number(snap.default_capture_fps)));
+          if ([...fpsSel.options].some(o => o.value === val)) fpsSel.value = val;
+        }
+        fpsInitialized = true;
+      }
       const pill = document.getElementById('statusPill');
       pill.textContent = snap.running ? `運行中: ${snap.mode}` : '待機中';
       pill.className = snap.running ? 'pill live' : 'pill';
@@ -705,6 +935,18 @@
       if (f.weather) fTags.push(`${f.weather}${f.weather_turns ? ' ' + f.weather_turns : ''}`);
       if (f.terrain) fTags.push(`${f.terrain}${f.terrain_turns ? ' ' + f.terrain_turns : ''}`);
       if (f.trick_room) fTags.push('戲法空間');
+      if (f.player_tailwind) fTags.push('我方順風');
+      if (f.opponent_tailwind) fTags.push('對手順風');
+      if (f.player_aurora_veil) fTags.push('我方極光幕');
+      else {
+        if (f.player_reflect) fTags.push('我方反射壁');
+        if (f.player_light_screen) fTags.push('我方光牆');
+      }
+      if (f.opponent_aurora_veil) fTags.push('對手極光幕');
+      else {
+        if (f.opponent_reflect) fTags.push('對手反射壁');
+        if (f.opponent_light_screen) fTags.push('對手光牆');
+      }
       const fPill = document.getElementById('fieldPill');
       if (fTags.length) { fPill.style.display = 'inline-block'; fPill.textContent = '場地: ' + fTags.join(' / '); }
       else { fPill.style.display = 'none'; }
@@ -722,6 +964,15 @@
       else if (snap.llm_enabled) { aiPill.textContent = '已就緒 (手動)'; aiPill.className = 'pill player'; }
       else { aiPill.textContent = '未啟用'; aiPill.className = 'pill'; }
       renderAiAdvice(snap.ai_advice, snap.ai_busy);
+      const newTraceId = snap.ai_advice && snap.ai_advice.trace_id ? snap.ai_advice.trace_id : null;
+      if (newTraceId && newTraceId !== lastSeenTraceId) {
+        lastSeenTraceId = newTraceId;
+        const logsTab = document.getElementById('tab-llm-logs');
+        const autoFollow = document.getElementById('llmLogAutoFollow');
+        if (logsTab && logsTab.classList.contains('active') && autoFollow && autoFollow.checked) {
+          loadLlmTraces(newTraceId);
+        }
+      }
       const fc = (snap.advice && snap.advice.meta_format_counts) ? snap.advice.meta_format_counts : {};
       document.getElementById('metaBadge').textContent = `賽季數據: 單打 ${fc.singles ?? 0} / 雙打 ${fc.doubles ?? 0}`;
       const turnBadge = document.getElementById('turnBadge');
@@ -732,31 +983,34 @@
       const m = snap.metrics || {};
       document.getElementById('metricsBar').innerHTML = `
         <span>已處理幀: <b>${m.frames_processed ?? 0}</b></span>
-        <span>OCR 觸發: <b>${m.ocr_triggered_frames ?? 0}</b></span>
+        <span>實時 FPS: <b>${m.effective_fps ?? 0}</b></span>
+        <span>OCR 觸發: <b>${m.ocr_triggered_frames ?? 0}</b> (均 ${m.avg_ocr_ms ?? 0} ms)</span>
         <span>幀差跳過率: <b>${m.skip_rate_pct ?? 0}%</b></span>
         <span>單幀均耗時: <b>${m.avg_frame_ms ?? 0} ms</b></span>
+        <span>丟幀: <b>${m.dropped_frames ?? 0}</b></span>
         <span>歷史彈窗校準: <b>${m.history_modal_syncs ?? 0} 次</b></span>
-        ${snap.last_error ? `<span style="color:var(--opp)">錯誤: ${snap.last_error}</span>` : ''}
+        ${snap.last_error ? `<span style="color:var(--opp)">錯誤: ${escHtml(snap.last_error)}</span>` : ''}
       `;
 
-      // Speed Board (supports both 1v1 Singles and 2v2 Doubles sorted by speed)
+      // Speed Board (supports both 1v1 Singles and 2v2 Doubles + Mega Preview + effective speed)
       const adv = snap.advice || {};
       const board = adv.speed_board || [];
       const sp = adv.speed_comparison;
       const proofs = adv.speed_proofs || [];
       if (board.length) {
         document.getElementById('speedBox').innerHTML = `
-          ${adv.selecting_pokemon ? `<div style="margin-bottom:6px;font-size:12px;">當前選招精靈：<span class="pill player">⚡ ${adv.selecting_pokemon}</span> <span class="pill">${adv.phase === 'executing' ? '回合執行中' : '選招階段(修改不記髒日誌)'}</span></div>` : ''}
-          ${sp ? `<div style="color:var(--warn);font-weight:600;margin-bottom:6px;">${sp.verdict}</div>` : ''}
+          ${adv.selecting_pokemon ? `<div style="margin-bottom:6px;font-size:12px;">當前選招精靈：<span class="pill player">⚡ ${escHtml(adv.selecting_pokemon)}</span> <span class="pill">${adv.phase === 'executing' ? '回合執行中' : '選招階段(修改不記髒日誌)'}</span></div>` : ''}
+          ${sp ? `<div style="color:var(--warn);font-weight:600;margin-bottom:6px;">${escHtml(sp.verdict)}</div>` : ''}
           <table class="meta-table">
-            <tr><th>場上寶可夢</th><th>種族</th><th>無速</th><th>滿速</th><th>極速</th><th>圍巾極速</th></tr>
-            ${board.map(row => `<tr>
-              <td><span class="pill ${row.side === 'player' ? 'player' : 'opp'}">${row.name}</span></td>
+            <tr><th>場上寶可夢</th><th>實速 / 修正</th><th>種族</th><th>無速</th><th>滿速</th><th>極速</th><th>圍巾</th></tr>
+            ${board.map(row => `<tr style="${row.is_mega_preview ? 'background:rgba(88,166,255,0.08);' : ''}">
+              <td><span class="pill ${row.side === 'player' ? 'player' : 'opp'}">${escHtml(row.name)}</span></td>
+              <td>${row.exact_speed != null ? `<b style="color:var(--good);">${row.exact_speed}</b>` : '<span style="color:var(--muted);">—</span>'} ${(row.active_modifiers || []).map(x => `<span class="pill">${escHtml(x)}</span>`).join('')}</td>
               <td>${row.base_speed}</td><td>${row.uninvested}</td>
               <td>${row.max_neutral}</td><td><b>${row.max_positive}</b></td><td>${row.max_scarf}</td>
             </tr>`).join('')}
           </table>
-          ${proofs.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:7px;background:rgba(255,93,122,.12);border:1px solid rgba(255,93,122,.35);font-size:12px;"><b>實戰出手順序實證</b>：${proofs.map(p => `<div>• ${p.note}</div>`).join('')}</div>` : ''}`;
+          ${proofs.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:7px;background:rgba(255,93,122,.12);border:1px solid rgba(255,93,122,.35);font-size:12px;"><b>實戰出手順序實證</b>：${proofs.map(p => `<div>• ${escHtml(p.note)}</div>`).join('')}</div>` : ''}`;
       } else {
         document.getElementById('speedBox').textContent = '等待識別雙方上場寶可夢…';
       }
@@ -778,15 +1032,17 @@
       document.getElementById('oppTeamList').innerHTML = oppTeam.length ? oppTeam.map(mon => `
         <div class="mon-row ${mon.is_active ? 'active-opp' : ''}">
           <div style="display:flex;justify-content:space-between;">
-            <b>${mon.name} ${mon.is_active ? '⚔️' : ''} ${mon.is_fainted ? '💀' : ''}</b>
+            <b>${escHtml(mon.name)} ${mon.is_mega ? '⚡Mega' : ''} ${mon.is_active ? '⚔️' : ''} ${mon.is_fainted ? '💀' : ''}</b>
             <span>${mon.is_fainted ? '0%' : mon.hp_pct + '%'}</span>
           </div>
           <div class="hp-bar-bg"><div class="hp-bar-fill" style="width:${mon.is_fainted ? 0 : mon.hp_pct}%;background:${mon.hp_pct < 25 ? '#ff5d7a' : mon.hp_pct < 50 ? '#fbbf24' : '#34d399'}"></div></div>
           <div class="tag-row">
-            ${mon.item ? `<span class="pill">道具: ${mon.item}</span>` : ''}
-            ${mon.ability ? `<span class="pill">特性: ${mon.ability}</span>` : ''}
-            ${mon.status ? `<span class="pill opp">${mon.status}</span>` : ''}
-            ${(mon.moves || []).map(mv => `<span class="pill opp">${mv.name} (${mv.pp_used})</span>`).join('')}
+            ${mon.item ? `<span class="pill">道具: ${escHtml(mon.item)}${mon.item_consumed ? '(已消耗)' : ''}</span>` : ''}
+            ${mon.ability ? `<span class="pill">特性: ${escHtml(mon.ability)}</span>` : ''}
+            ${mon.status ? `<span class="pill opp">${escHtml(mon.status)}</span>` : ''}
+            ${fmtStagePills(mon.stat_stages)}
+            ${fmtVolatilePills(mon.volatile_effects)}
+            ${(mon.moves || []).map(mv => `<span class="pill opp">${escHtml(mv.name)} (${mv.pp_used})</span>`).join('')}
           </div>
         </div>
       `).join('') : '<div style="color:var(--muted);font-size:13px;">尚無對手暴露記錄</div>';
@@ -796,22 +1052,36 @@
       document.getElementById('playerTeamList').innerHTML = plTeam.length ? plTeam.map(mon => `
         <div class="mon-row ${mon.is_active ? 'active-player' : ''}">
           <div style="display:flex;justify-content:space-between;">
-            <b>${mon.name} ${mon.is_active ? '⚔️' : ''}</b>
+            <b>${escHtml(mon.name)} ${mon.is_mega ? '⚡Mega' : ''} ${mon.is_active ? '⚔️' : ''}</b>
             <span>${mon.hp_current !== null ? `${mon.hp_current}/${mon.hp_max}` : `${mon.hp_pct}%`}</span>
           </div>
           <div class="tag-row">
-            ${mon.item ? `<span class="pill">${mon.item}</span>` : ''}
-            ${(mon.moves || []).map(mv => `<span class="pill player">${mv.name} ${mv.pp_current ?? '?'}/${mv.pp_max ?? '?'}</span>`).join('')}
+            ${mon.item ? `<span class="pill">${escHtml(mon.item)}${mon.item_consumed ? '(已消耗)' : ''}</span>` : ''}
+            ${mon.ability ? `<span class="pill">${escHtml(mon.ability)}</span>` : ''}
+            ${mon.exact_stats?.spe ? `<span class="pill">速 ${mon.exact_stats.spe}</span>` : ''}
+            ${mon.status ? `<span class="pill opp">${escHtml(mon.status)}</span>` : ''}
+            ${fmtStagePills(mon.stat_stages)}
+            ${fmtVolatilePills(mon.volatile_effects)}
+            ${(mon.moves || []).map(mv => `<span class="pill player">${escHtml(mv.name)} ${mv.pp_current ?? '?'}/${mv.pp_max ?? '?'}</span>`).join('')}
           </div>
         </div>
       `).join('') : '<div style="color:var(--muted);font-size:13px;">等待選隊或上場畫面…</div>';
 
-      // Quick Damage estimates (grouped with target name for Doubles)
+      // Quick Damage estimates (grouped with target name, modifiers & Mega preview)
       const dmgs = adv.damage_estimates || [];
       document.getElementById('damageList').innerHTML = dmgs.length ? `
         <table class="meta-table">
           <tr><th>目標</th><th>我方招式</th><th>預估傷害%</th><th>擊倒判定</th></tr>
-          ${dmgs.map(d => `<tr><td>${d.target_name || '對手'}</td><td>${d.move_name}</td><td>${d.min_pct}% - ${d.max_pct}%</td><td>${d.ko_summary}</td></tr>`).join('')}
+          ${dmgs.map(d => {
+            const modNote = d.applied_modifiers?.mechanics ? `<div style="font-size:11px;color:var(--muted);">${escHtml(d.applied_modifiers.mechanics)}</div>` : '';
+            const megaNote = d.mega_pct_range ? `<div style="font-size:11px;color:var(--accent);">⚡ ${escHtml(d.mega_name)}: ${escHtml(d.mega_pct_range)} (${escHtml(d.mega_ko_summary)})</div>` : '';
+            return `<tr>
+              <td>${escHtml(d.target_name || '對手')}</td>
+              <td>${escHtml(d.move_name)}${modNote}</td>
+              <td>${d.min_pct}% - ${d.max_pct}%${megaNote}</td>
+              <td>${escHtml(d.ko_at_current_hp || d.ko_summary)}</td>
+            </tr>`;
+          }).join('')}
         </table>` : '';
 
       // Season Meta (pdetail - supports 1 card in Singles, 2 cards in Doubles)
@@ -852,9 +1122,10 @@
     }
 
     async function startAdb() {
+      const fps = Number(document.getElementById('adbFpsSelect')?.value || 5);
       const res = await fetch('/api/capture/start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'adb', size: '1600x720', fps: 2.0 })
+        body: JSON.stringify({ mode: 'adb', size: '1600x720', fps })
       }).then(r => r.json());
       renderSnapshot(res);
     }
@@ -999,7 +1270,7 @@
           ${rows.map(r => `<tr>
             <td>${r.session_id}</td><td>${r.started_at.slice(0, 19)}</td><td>${r.turns}</td><td>${r.event_count}</td>
             <td>${r.player_summary || '—'}</td><td>${r.opponent_summary || '—'}</td>
-            <td><button onclick="viewHistory('${r.session_id}')">查看復盤</button></td>
+            <td><button onclick="viewHistory('${r.session_id}')">查看復盤</button> <button onclick="openLlmLogsTab(null, '${escHtml(r.session_id)}')">🔍 AI 日誌</button></td>
           </tr>`).join('')}
         </table>` : '<div style="color:var(--muted);">尚無已保存的歷史對局</div>';
     }
@@ -1130,7 +1401,13 @@
           <div class="stat-mini-grid">
             ${STAT_KEYS.map(k => `<div><label>${STAT_LABELS[k]}</label><input id="t_s${idx}_sp_${k}" type="number" min="0" max="32" oninput="updateSpBadge(${idx})" value="${m.sp_spread?.[k] ?? ''}" placeholder="0" /></div>`).join('')}
           </div>
-          <input id="t_s${idx}_notes" value="${m.notes || ''}" placeholder="備註（例如過 130 速 / 特定耐力線）" style="font-size:12px;padding:4px 7px;" />
+          <input id="t_s${idx}_notes" value="${escHtml(m.notes || '')}" placeholder="備註（例如過 130 速 / 特定耐力線）" style="font-size:12px;padding:4px 7px;" />
+          ${m.computed && ((m.computed.tactical_highlights || []).length || (m.computed.speed_scenarios || []).length) ? `
+            <div style="margin-top:4px;padding:7px 8px;border-radius:7px;background:#0c1320;border:1px solid rgba(88,166,255,.28);font-size:11px;">
+              <div style="color:var(--accent);font-weight:600;margin-bottom:4px;">⚡ 預計算實戰參數（含 Mega / 道具 / 場地情景）</div>
+              ${(m.computed.tactical_highlights || []).map(h => `<div style="margin-bottom:2px;color:var(--text);">• ${escHtml(h)}</div>`).join('')}
+              ${(m.computed.speed_scenarios || []).length ? `<div class="tag-row" style="margin-top:4px;">${m.computed.speed_scenarios.map(s => `<span class="pill">${escHtml(s.label)}: <b>${s.speed}</b></span>`).join('')}</div>` : ''}
+            </div>` : ''}
         </div>`;
       }).join('');
     }
@@ -1333,6 +1610,7 @@
       renderAiAdvice(null, true);
       const r = await fetch('/api/llm/advise', { method: 'POST' });
       const advice = await r.json();
+      if (currentState) currentState.ai_advice = advice;
       renderAiAdvice(advice, false);
     }
 
@@ -1345,12 +1623,414 @@
       } catch (_) { }
     }
 
+    // =================================================================
+    // LLM Debug Trace Inspector (#tab-llm-logs)
+    // =================================================================
+    function openLlmLogsTab(traceId = null, sessionId = null) {
+      const sel = document.getElementById('llmLogSessionFilter');
+      if (sessionId !== null && sel) {
+        if (sessionId && ![...sel.options].some(o => o.value === sessionId)) {
+          const opt = document.createElement('option');
+          opt.value = sessionId;
+          opt.textContent = sessionId;
+          sel.appendChild(opt);
+        }
+        sel.value = sessionId;
+      }
+      if (traceId) selectedTraceId = traceId;
+      switchTab('llm-logs');
+    }
+
+    function openLlmLogsNewWindow() {
+      const params = new URLSearchParams({ tab: 'llm-logs' });
+      const sess = document.getElementById('llmLogSessionFilter')?.value;
+      if (sess) params.set('session', sess);
+      if (selectedTraceId) params.set('trace', selectedTraceId);
+      window.open(`${location.pathname}?${params.toString()}`, '_blank');
+    }
+
+    async function loadLlmTraces(preferTraceId = null) {
+      const sessEl = document.getElementById('llmLogSessionFilter');
+      const statusEl = document.getElementById('llmLogStatusFilter');
+      const searchEl = document.getElementById('llmLogSearch');
+      const currentSess = sessEl ? sessEl.value : '';
+      const params = new URLSearchParams({ limit: '100' });
+      if (currentSess) params.set('session_id', currentSess);
+      if (statusEl && statusEl.value) params.set('status', statusEl.value);
+      if (searchEl && searchEl.value.trim()) params.set('q', searchEl.value.trim());
+
+      const data = await fetch('/api/llm/traces?' + params.toString()).then(r => r.json());
+      const traces = data.traces || [];
+      document.getElementById('llmLogCountBadge').textContent = `共 ${data.total ?? traces.length} 條`;
+
+      if (sessEl) {
+        const sessions = data.sessions || [];
+        const opts = ['<option value="">全部對局 Session</option>'].concat(
+          sessions.map(s => `<option value="${escHtml(s.session_id)}">${escHtml(s.session_id)} (${s.count}條)</option>`)
+        );
+        if (currentSess && !sessions.some(s => s.session_id === currentSess)) {
+          opts.push(`<option value="${escHtml(currentSess)}">${escHtml(currentSess)}</option>`);
+        }
+        sessEl.innerHTML = opts.join('');
+        sessEl.value = currentSess;
+      }
+
+      const listEl = document.getElementById('llmTraceList');
+      if (!traces.length) {
+        selectedTraceId = null;
+        currentTraceDetail = null;
+        listEl.innerHTML = '<div style="color:var(--muted);font-size:13px;">當前篩選條件下沒有 AI 調用記錄。</div>';
+        document.getElementById('llmTraceDetail').innerHTML =
+          '<div class="card" style="color:var(--muted);font-size:13px;">暫無可顯示的日誌詳情。</div>';
+        return;
+      }
+
+      const targetId = (preferTraceId && traces.some(t => t.trace_id === preferTraceId))
+        ? preferTraceId
+        : (selectedTraceId && traces.some(t => t.trace_id === selectedTraceId) ? selectedTraceId : traces[0].trace_id);
+      selectedTraceId = targetId;
+
+      listEl.innerHTML = traces.map(t => {
+        const isErr = t.status === 'error';
+        const isActive = t.trace_id === selectedTraceId;
+        const trig = t.trigger_source === 'auto' ? '自動' : '手動';
+        const matchup = `${t.player_actives_summary || '未識別'} vs ${t.opponent_actives_summary || '未識別'}`;
+        const preview = isErr ? (t.error || '調用出錯') : (t.final_advice || '（無輸出）');
+        return `
+          <div class="llm-trace-item ${isActive ? 'active' : ''} ${isErr ? 'status-error' : ''}"
+               onclick="selectLlmTrace('${escHtml(t.trace_id)}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">
+              <span>${isErr ? '❌' : '✅'} <b>T${t.turn}</b> · ${escHtml(t.phase)} <span class="pill">${trig}</span></span>
+              <span style="color:var(--muted);">${escHtml(fmtTraceTime(t.created_at))}</span>
+            </div>
+            <div style="margin-top:4px;font-size:12px;color:var(--accent);">${escHtml(matchup)}</div>
+            <div class="tag-row" style="margin-top:4px;">
+              <span class="pill">${escHtml(t.model || '未設模型')}</span>
+              <span class="pill">${Number(t.elapsed_ms || 0).toFixed(0)}ms</span>
+              <span class="pill">🔧 ${t.tool_calls_count ?? 0}</span>
+              ${t.has_thoughts ? '<span class="pill player">💭 思考</span>' : ''}
+              ${t.has_frame ? '<span class="pill live">📷 截圖</span>' : ''}
+              ${t.total_tokens != null ? `<span class="pill">${t.total_tokens} tok</span>` : ''}
+            </div>
+            <div class="llm-trace-preview" style="color:${isErr ? '#ff9eb0' : 'var(--text)'};">${escHtml(preview)}</div>
+          </div>`;
+      }).join('');
+
+      await selectLlmTrace(selectedTraceId, false);
+    }
+
+    async function selectLlmTrace(traceId, highlightList = true) {
+      selectedTraceId = traceId;
+      if (highlightList) {
+        document.querySelectorAll('.llm-trace-item').forEach(el => {
+          el.classList.toggle('active', el.getAttribute('onclick')?.includes(`'${traceId}'`));
+        });
+      }
+      const r = await fetch(`/api/llm/traces/${encodeURIComponent(traceId)}`);
+      if (!r.ok) {
+        document.getElementById('llmTraceDetail').innerHTML =
+          '<div class="card" style="color:var(--opp);">加載日誌詳情失敗。</div>';
+        return;
+      }
+      const tr = await r.json();
+      currentTraceDetail = tr;
+      renderLlmTraceDetail(tr);
+    }
+
+    function fmtFieldPills(field) {
+      if (!field) return '<span class="pill">無特殊場地</span>';
+      const tags = [];
+      if (field.weather) tags.push(`<span class="pill">天氣: ${escHtml(field.weather)}${field.weather_turns ? ' ' + escHtml(field.weather_turns) : ''}</span>`);
+      if (field.terrain) tags.push(`<span class="pill">場地: ${escHtml(field.terrain)}${field.terrain_turns ? ' ' + escHtml(field.terrain_turns) : ''}</span>`);
+      if (field.trick_room) tags.push('<span class="pill opp">戲法空間</span>');
+      if (field.player_tailwind) tags.push('<span class="pill player">我方順風</span>');
+      if (field.opponent_tailwind) tags.push('<span class="pill opp">對手順風</span>');
+      return tags.length ? tags.join(' ') : '<span class="pill">無特殊場地</span>';
+    }
+
+    function renderLlmTraceDetail(tr) {
+      const box = document.getElementById('llmTraceDetail');
+      const snap = tr.battle_snapshot || {};
+      const req = tr.request || {};
+      const usage = tr.usage_total || {};
+      const rounds = tr.rounds || [];
+      const isErr = tr.status === 'error';
+
+      const myActiveHtml = (snap.my_active || []).map(m => `
+        <div class="mon-row active-player">
+          <div style="display:flex;justify-content:space-between;">
+            <b>${escHtml(m.name)} ${m.is_selecting_command ? '⚡選招中' : ''}</b>
+            <span>${escHtml(m.hp || '?')}</span>
+          </div>
+          <div class="tag-row">
+            ${m.item ? `<span class="pill">道具: ${escHtml(m.item)}</span>` : ''}
+            ${m.ability ? `<span class="pill">特性: ${escHtml(m.ability)}</span>` : ''}
+            ${m.exact_stats?.spe ? `<span class="pill">速 ${escHtml(m.exact_stats.spe)}</span>` : ''}
+            ${m.status ? `<span class="pill opp">${escHtml(m.status)}</span>` : ''}
+          </div>
+          <div class="tag-row">
+            ${(m.moves || []).map(mv => `<span class="pill player">${escHtml(typeof mv === 'string' ? mv : `${mv.name} ${mv.pp_current ?? '?'}/${mv.pp_max ?? '?'}`)}</span>`).join('')}
+          </div>
+        </div>`).join('');
+
+      const myBenchHtml = (snap.my_bench || []).map(m => `
+        <div class="mon-row">
+          <div style="display:flex;justify-content:space-between;">
+            <span>後排: <b>${escHtml(m.name)}</b></span>
+            <span style="color:var(--muted);">${escHtml(m.hp || '?')}</span>
+          </div>
+          <div class="tag-row">
+            ${m.item ? `<span class="pill">${escHtml(m.item)}</span>` : ''}
+            ${m.ability ? `<span class="pill">${escHtml(m.ability)}</span>` : ''}
+            ${m.exact_stats?.spe ? `<span class="pill">速 ${escHtml(m.exact_stats.spe)}</span>` : ''}
+          </div>
+        </div>`).join('');
+
+      const oppActiveHtml = (snap.opponent_active || []).map(m => `
+        <div class="mon-row active-opp">
+          <div style="display:flex;justify-content:space-between;">
+            <b>${escHtml(m.name)}</b>
+            <span>${m.hp_pct != null ? escHtml(m.hp_pct) + '%' : '?'}</span>
+          </div>
+          <div class="tag-row">
+            ${m.revealed_item ? `<span class="pill">道具: ${escHtml(m.revealed_item)}</span>` : '<span class="pill">道具未知</span>'}
+            ${m.revealed_ability ? `<span class="pill">特性: ${escHtml(m.revealed_ability)}</span>` : ''}
+            ${m.status ? `<span class="pill opp">${escHtml(m.status)}</span>` : ''}
+          </div>
+          <div class="tag-row">
+            ${(m.revealed_moves || []).map(mv => `<span class="pill opp">已暴露: ${escHtml(typeof mv === 'string' ? mv : `${mv.name}(${mv.pp_used ?? 0})`)}</span>`).join('')}
+          </div>
+          ${(m.pdetail_predicted_unrevealed_moves || []).length ? `<div class="tag-row"><span class="pill">賽季高頻: ${m.pdetail_predicted_unrevealed_moves.slice(0, 4).map(p => `${escHtml(p.name)} ${escHtml(p.usage_pct)}%`).join(' / ')}</span></div>` : ''}
+        </div>`).join('');
+
+      const oppBenchHtml = (snap.opponent_bench || []).map(m => `
+        <div class="mon-row">
+          <div style="display:flex;justify-content:space-between;">
+            <span>後排: <b>${escHtml(m.name)}</b> ${m.fainted ? '💀' : ''}</span>
+            <span style="color:var(--muted);">${m.fainted ? '0%' : (m.hp_pct != null ? escHtml(m.hp_pct) + '%' : '?')}</span>
+          </div>
+          <div class="tag-row">
+            ${m.revealed_item ? `<span class="pill">${escHtml(m.revealed_item)}</span>` : ''}
+            ${(m.revealed_moves || []).map(mv => `<span class="pill opp">${escHtml(mv)}</span>`).join('')}
+          </div>
+        </div>`).join('');
+
+      const eventsHtml = (snap.recent_events || []).length
+        ? `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">📜 當時最近場上事件 (${snap.recent_events.length} 條)</summary>
+            <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">
+              ${snap.recent_events.slice().reverse().map(ev => `<div class="ev ${escHtml(ev.side || 'neutral')}"><span class="pill">T${ev.turn}</span> ${escHtml(ev.detail)}</div>`).join('')}
+            </div></details>`
+        : '';
+
+      const speedDamageHtml = ((snap.speed_board || []).length || (snap.damage_matrix || []).length)
+        ? `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">⚡ 當時速度線 (${(snap.speed_board || []).length}) 與預計算傷害矩陣 (${(snap.damage_matrix || []).length})</summary>
+            ${(snap.speed_board || []).length ? `<table class="meta-table" style="margin-top:6px;">
+              <tr><th>寶可夢</th><th>無速</th><th>滿速</th><th>極速</th><th>圍巾極速</th></tr>
+              ${snap.speed_board.map(r => `<tr><td>${escHtml(r.name)}</td><td>${r.uninvested}</td><td>${r.max_neutral}</td><td><b>${r.max_positive}</b></td><td>${r.max_scarf}</td></tr>`).join('')}
+            </table>` : ''}
+            ${(snap.damage_matrix || []).length ? `<pre class="llm-pre-wrap">${escHtml(JSON.stringify(snap.damage_matrix, null, 2))}</pre>` : ''}
+           </details>`
+        : '';
+
+      const roundsHtml = rounds.length ? rounds.map(rnd => {
+        const u = rnd.usage || {};
+        const tcs = rnd.tool_calls || [];
+        return `
+          <div class="llm-round-card">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;margin-bottom:6px;">
+              <div>
+                <b>Round ${escHtml(rnd.round)}</b>
+                <span class="pill ${rnd.http_status >= 400 ? 'opp' : 'live'}">HTTP ${escHtml(rnd.http_status)}</span>
+                <span class="pill">${escHtml(rnd.elapsed_ms)} ms</span>
+                ${rnd.finish_reason ? `<span class="pill">finish: ${escHtml(rnd.finish_reason)}</span>` : ''}
+                ${u.total_tokens != null ? `<span class="pill">tok: ${u.prompt_tokens ?? '?'}+${u.completion_tokens ?? '?'}=${u.total_tokens}</span>` : ''}
+                ${rnd.fallback_triggered ? '<span class="pill opp">⚠️ 觸發無 Tools 降級</span>' : ''}
+              </div>
+            </div>
+            ${rnd.error_body ? `<div style="margin-bottom:8px;color:#ff9eb0;font-size:12px;"><b>HTTP 錯誤響應：</b><pre class="llm-pre-wrap">${escHtml(rnd.error_body)}</pre></div>` : ''}
+            ${rnd.assistant_thought ? `
+              <div style="margin-bottom:8px;">
+                <div style="font-size:12px;color:#c4b5fd;margin-bottom:4px;"><b>💭 模型思考過程 (Thoughts / reasoning_content)：</b></div>
+                <div class="llm-thought-box">${escHtml(rnd.assistant_thought)}</div>
+              </div>` : ''}
+            ${tcs.length ? tcs.map(tc => `
+              <div class="llm-tool-card">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <b>🔧 ${escHtml(tc.tool)}</b>
+                  ${tc.mode ? `<span class="pill">${escHtml(tc.mode)}</span>` : ''}
+                  <span class="pill">${escHtml(tc.elapsed_ms)} ms</span>
+                  <span class="pill">${escHtml(tc.sent_chars ?? 0)} / ${escHtml(tc.result_chars ?? 0)} chars</span>
+                  ${tc.truncated ? '<span class="pill opp">⚠️ 已依 context_length 截斷</span>' : ''}
+                </div>
+                <div style="margin-top:6px;color:var(--muted);">參數: <code>${escHtml(JSON.stringify(tc.args || {}))}</code></div>
+                <details style="margin-top:6px;">
+                  <summary style="cursor:pointer;color:var(--accent);">查看工具返回給模型的數據</summary>
+                  <pre class="llm-pre-wrap">${escHtml(tc.sent_content || JSON.stringify(tc.result, null, 2))}</pre>
+                </details>
+                ${tc.truncated && tc.result ? `<details style="margin-top:4px;"><summary style="cursor:pointer;color:var(--warn);">查看截斷前完整原始返回</summary><pre class="llm-pre-wrap">${escHtml(JSON.stringify(tc.result, null, 2))}</pre></details>` : ''}
+              </div>`).join('') : ''}
+            ${rnd.assistant_raw_content ? `
+              <details style="margin-top:8px;" ${rnd.round === rounds.length ? 'open' : ''}>
+                <summary style="cursor:pointer;font-size:12px;color:var(--muted);">本輪模型原始 content</summary>
+                <pre class="llm-pre-wrap">${escHtml(rnd.assistant_raw_content)}</pre>
+              </details>` : ''}
+          </div>`;
+      }).join('') : '<div style="color:var(--muted);font-size:13px;">無多輪詳細記錄。</div>';
+
+      box.innerHTML = `
+        <div class="card">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;">
+            <div>
+              <b>${escHtml(tr.trace_id)}</b>
+              <span class="pill ${isErr ? 'opp' : 'live'}">${isErr ? '❌ 失敗' : '✅ 成功'}</span>
+              <span class="pill">${escHtml(tr.format)} · T${escHtml(tr.turn)} · ${escHtml(tr.phase)} · 場景:${escHtml(tr.scene)}</span>
+              <span class="pill">對局: ${escHtml(tr.session_id)}</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button onclick="copyTraceMarkdown('${escHtml(tr.trace_id)}')">📋 複製 Markdown 報告</button>
+              <button onclick="downloadTraceJson('${escHtml(tr.trace_id)}')">⬇️ 導出 JSON</button>
+              <button class="danger" onclick="deleteSingleTrace('${escHtml(tr.trace_id)}')">🗑️ 刪除</button>
+            </div>
+          </div>
+          <div class="tag-row" style="margin-top:8px;">
+            <span class="pill">時間: ${escHtml(fmtTraceTime(tr.created_at))}</span>
+            <span class="pill">模型: ${escHtml(tr.model || '—')}</span>
+            <span class="pill">觸發: ${tr.trigger_source === 'auto' ? '自動實時' : '手動按鈕'}</span>
+            <span class="pill">總耗時: ${escHtml(tr.elapsed_ms)} ms</span>
+            <span class="pill">Token: prompt=${usage.prompt_tokens ?? '—'} / completion=${usage.completion_tokens ?? '—'} / total=${usage.total_tokens ?? '—'}${usage.reasoning_tokens != null ? ` (思考:${usage.reasoning_tokens})` : ''}</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🏟️ 當時場上實際情況 (Battlefield Snapshot)</h3>
+          <div class="tag-row" style="margin-top:0;margin-bottom:10px;">
+            ${fmtFieldPills(snap.field)}
+            ${snap.selecting_pokemon ? `<span class="pill player">選招精靈: ${escHtml(snap.selecting_pokemon)}</span>` : ''}
+          </div>
+          ${tr.frame_url ? `
+            <div style="margin-bottom:12px;">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">📷 觸發大模型時的實時遊戲畫面（點擊看原圖）：</div>
+              <a href="${escHtml(tr.frame_url)}" target="_blank" rel="noopener">
+                <img class="llm-frame-img" src="${escHtml(tr.frame_url)}" alt="觸發時刻畫面" />
+              </a>
+            </div>` : ''}
+          <div class="llm-bf-grid">
+            <div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">我方陣容 (${(snap.my_active || []).length} 場上 / ${(snap.my_bench || []).length} 後排)</div>
+              ${myActiveHtml || '<div style="color:var(--muted);font-size:12px;">無我方上場精靈</div>'}
+              ${myBenchHtml}
+            </div>
+            <div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">對手陣容 (${(snap.opponent_active || []).length} 場上 / ${(snap.opponent_bench || []).length} 後排)</div>
+              ${oppActiveHtml || '<div style="color:var(--muted);font-size:12px;">無對手上場精靈</div>'}
+              ${oppBenchHtml}
+            </div>
+          </div>
+          ${speedDamageHtml}
+          ${eventsHtml}
+        </div>
+
+        <div class="card">
+          <h3>${isErr ? '❌ 調用失敗與最終輸出' : '✅ 最終輸出結果對比'}</h3>
+          <div class="llm-advice-highlight ${isErr ? 'is-error' : ''}">
+            ${isErr ? escHtml(tr.error || '未知錯誤') : escHtml(tr.final_advice || '（空）')}
+          </div>
+          <details style="margin-top:8px;" ${tr.raw_final_content && tr.raw_final_content !== tr.final_advice ? 'open' : ''}>
+            <summary style="cursor:pointer;font-size:12px;color:var(--muted);">查看模型最終原始返回文本 (raw_final_content，含 &lt;think&gt; 與未裁剪文本)</summary>
+            <pre class="llm-pre-wrap">${escHtml(tr.raw_final_content || '(empty)')}</pre>
+          </details>
+        </div>
+
+        <div class="card">
+          <h3>💭 模型思考過程與逐輪 MCP 工具交互 (${rounds.length} 輪)</h3>
+          ${roundsHtml}
+        </div>
+
+        <div class="card">
+          <h3>📥 我們輸入給模型的內容 (Prompt & Request)</h3>
+          <div class="tag-row" style="margin-top:0;margin-bottom:8px;">
+            <span class="pill">Endpoint: ${escHtml(req.endpoint || '—')}</span>
+            <span class="pill">temp=${escHtml(req.temperature)}</span>
+            <span class="pill">max_tokens=${escHtml(req.max_tokens)}</span>
+            <span class="pill">ctx=${escHtml(req.context_length)}</span>
+            <span class="pill">工具模式: ${req.fallback_toolless ? '無 Tools 降級內嵌' : 'Function Calling'}</span>
+            ${req.user_prompt_truncated ? '<span class="pill opp">⚠️ User Prompt 已截斷</span>' : ''}
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">User Prompt (${(req.user_prompt_sent || req.user_prompt || '').length} chars)：</div>
+          <pre class="llm-pre-wrap" style="margin-bottom:10px;">${escHtml(req.user_prompt_sent || req.user_prompt || '')}</pre>
+          <details style="margin-bottom:8px;">
+            <summary style="cursor:pointer;font-size:12px;color:var(--muted);">展開 System Prompt (${(req.system_prompt || '').length} chars)</summary>
+            <pre class="llm-pre-wrap">${escHtml(req.system_prompt || '')}</pre>
+          </details>
+          <details>
+            <summary style="cursor:pointer;font-size:12px;color:var(--muted);">展開發送給 API 的完整 Messages 數組 (${(tr.messages || []).length} 條)</summary>
+            <pre class="llm-pre-wrap">${escHtml(JSON.stringify(tr.messages || [], null, 2))}</pre>
+          </details>
+        </div>
+      `;
+    }
+
+    async function copyTraceMarkdown(traceId) {
+      const r = await fetch(`/api/llm/traces/${encodeURIComponent(traceId)}/markdown`);
+      if (!r.ok) { alert('導出 Markdown 失敗'); return; }
+      const md = await r.text();
+      try {
+        await navigator.clipboard.writeText(md);
+        alert('✅ 已複製本次 AI 交互完整 Markdown 調試報告到剪貼板');
+      } catch (_) {
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${traceId}.md`;
+        a.click();
+      }
+    }
+
+    function downloadTraceJson(traceId) {
+      if (!currentTraceDetail || currentTraceDetail.trace_id !== traceId) return;
+      const blob = new Blob([JSON.stringify(currentTraceDetail, null, 2)], { type: 'application/json;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${traceId}.json`;
+      a.click();
+    }
+
+    async function deleteSingleTrace(traceId) {
+      if (!confirm(`確定刪除日誌 ${traceId}？`)) return;
+      const r = await fetch(`/api/llm/traces/${encodeURIComponent(traceId)}`, { method: 'DELETE' });
+      if (r.ok) {
+        if (selectedTraceId === traceId) selectedTraceId = null;
+        await loadLlmTraces();
+      }
+    }
+
+    async function clearAllTraces() {
+      const sess = document.getElementById('llmLogSessionFilter')?.value || '';
+      const msg = sess ? `確定清空對局 ${sess} 的所有 AI 交互日誌？` : '確定清空所有 AI 交互日誌？';
+      if (!confirm(msg)) return;
+      const url = sess ? `/api/llm/traces?session_id=${encodeURIComponent(sess)}` : '/api/llm/traces';
+      const r = await fetch(url, { method: 'DELETE' });
+      if (r.ok) {
+        selectedTraceId = null;
+        await loadLlmTraces();
+      }
+    }
+
     // Boot
     loadCatalog();
     loadTeams();
     loadLlmConfig();
     loadMcpInfo();
     fetch('/api/status').then(r => r.json()).then(renderSnapshot);
+    const bootParams = new URLSearchParams(location.search);
+    const bootTab = bootParams.get('tab');
+    if (bootTab && document.getElementById('tab-' + bootTab)) {
+      if (bootTab === 'llm-logs') {
+        openLlmLogsTab(bootParams.get('trace'), bootParams.get('session'));
+      } else {
+        switchTab(bootTab);
+      }
+    }
     const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${wsProto}//${location.host}/ws/live`);
     ws.onmessage = e => renderSnapshot(JSON.parse(e.data));

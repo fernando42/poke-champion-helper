@@ -35,6 +35,7 @@ class ActiveSlotObservation:
     hp_pct: float | None = None
     hp_is_exact: bool = False
     is_selecting_command: bool = False
+    name_confidence: float = 1.0
 
 
 @dataclass
@@ -74,8 +75,11 @@ class ParserMetrics:
     frames_processed: int = 0
     ocr_triggered_frames: int = 0
     history_modal_syncs: int = 0
+    dropped_frames: int = 0
+    effective_fps: float = 0.0
     total_frame_ms: float = 0.0
     total_ocr_ms: float = 0.0
+    _first_frame_ts: float | None = field(default=None, repr=False)
 
     @property
     def skip_rate_pct(self) -> float:
@@ -96,6 +100,8 @@ class ParserMetrics:
             "frames_processed": self.frames_processed,
             "ocr_triggered_frames": self.ocr_triggered_frames,
             "history_modal_syncs": self.history_modal_syncs,
+            "dropped_frames": self.dropped_frames,
+            "effective_fps": self.effective_fps,
             "skip_rate_pct": self.skip_rate_pct,
             "avg_frame_ms": self.avg_frame_ms,
             "avg_ocr_ms": self.avg_ocr_ms,
@@ -195,9 +201,16 @@ class FrameParser:
         self.metrics = ParserMetrics()
 
         self._prev_sub_sig: np.ndarray | None = None
-        self._prev_cmd_sig: np.ndarray | None = None
         self._prev_hist_sig: np.ndarray | None = None
         self._prev_result_sig: np.ndarray | None = None
+        self._prev_field_sig: np.ndarray | None = None
+        self._cached_field_text: str | None = None
+        self._prev_opp_sigs: dict[int, np.ndarray] = {}
+        self._cached_opp_slots: dict[int, ActiveSlotObservation] = {}
+        self._prev_pl_sigs: dict[int, np.ndarray] = {}
+        self._cached_pl_slots: dict[int, ActiveSlotObservation] = {}
+        self._prev_moves_sig: np.ndarray | None = None
+        self._cached_moves: list[MoveSlotObservation] = []
         self._team_preview_done: bool = False
         self._team_preview_format_done: bool = False
         self._battle_intro_done: bool = False
@@ -206,9 +219,16 @@ class FrameParser:
         """Reset per-match deduplication gates while keeping cumulative metrics and format_hint."""
         self.history_stitcher.reset()
         self._prev_sub_sig = None
-        self._prev_cmd_sig = None
         self._prev_hist_sig = None
         self._prev_result_sig = None
+        self._prev_field_sig = None
+        self._cached_field_text = None
+        self._prev_opp_sigs.clear()
+        self._cached_opp_slots.clear()
+        self._prev_pl_sigs.clear()
+        self._cached_pl_slots.clear()
+        self._prev_moves_sig = None
+        self._cached_moves.clear()
         self._team_preview_done = False
         self._team_preview_format_done = False
         self._battle_intro_done = False
@@ -341,30 +361,30 @@ class FrameParser:
                 else [(0, self.profile.get_box("player_hud_card"), self.profile.get_box("player_hp_bar"))]
             )
 
-            # Build diff signature covering all active HUD cards + moves panel
-            sig_parts = [cv2.resize(crop_norm(frame_bgr, b), (48, 24)).ravel() for _, b, _ in opp_boxes + pl_boxes]
-            cmd_sig = np.concatenate(sig_parts)
-
-            if _mad(self._prev_cmd_sig, cmd_sig) > 10.0:
-                obs.ocr_triggered = True
-
-                # Parse field/weather/terrain banner if present
-                if "field_status_banner" in self.profile.rois:
-                    fb_crop = crop_norm(frame_bgr, self.profile.get_box("field_status_banner"))
+            # Per-ROI diff gating: only OCR the specific card/panel/banner whose visual signature changed
+            if "field_status_banner" in self.profile.rois:
+                fb_crop = crop_norm(frame_bgr, self.profile.get_box("field_status_banner"))
+                fb_sig = cv2.resize(fb_crop, (48, 16)).ravel()
+                if _mad(self._prev_field_sig, fb_sig) > 9.0:
                     _, fb_ratio = _white_text_signature(fb_crop, (64, 16))
                     if fb_ratio > 0.004:
                         fb_lines, ms_fb = self.ocr.read_lines(fb_crop, upscale_if_narrow=240)
                         ocr_ms += ms_fb
-                        if fb_lines:
-                            obs.field_banner_text = " ".join(ln.text for ln in fb_lines)
+                        obs.ocr_triggered = True
+                        self._cached_field_text = " ".join(ln.text for ln in fb_lines) if fb_lines else None
+                    else:
+                        self._cached_field_text = None
+                    self._prev_field_sig = fb_sig
+                obs.field_banner_text = self._cached_field_text
 
-                # Parse Opponent active HUD card(s)
-                for slot_idx, card_box, bar_box in opp_boxes:
-                    card = crop_norm(frame_bgr, card_box)
-                    slot_obs = ActiveSlotObservation(
-                        slot_index=slot_idx,
-                        hp_pct=estimate_hp_percent(crop_norm(frame_bgr, bar_box)),
-                    )
+            # Parse Opponent active HUD card(s) independently
+            for slot_idx, card_box, bar_box in opp_boxes:
+                card = crop_norm(frame_bgr, card_box)
+                opp_sig = cv2.resize(card, (48, 24)).ravel()
+                hp_est = estimate_hp_percent(crop_norm(frame_bgr, bar_box))
+                if _mad(self._prev_opp_sigs.get(slot_idx), opp_sig) > 9.0:
+                    obs.ocr_triggered = True
+                    slot_obs = ActiveSlotObservation(slot_index=slot_idx, hp_pct=hp_est)
                     opp_lines, ms1 = self.ocr.read_lines(card, upscale_if_narrow=360)
                     ocr_ms += ms1
                     joined_opp = " ".join(ln.text for ln in opp_lines)
@@ -377,9 +397,10 @@ class FrameParser:
                     for ln in opp_lines:
                         if re.search(r"\d+\s*%|\d+:\d+", ln.text):
                             continue
-                        p_entry, _ = self.db.match_pokemon(ln.text, min_score=0.52)
+                        p_entry, score = self.db.match_pokemon(ln.text, min_score=0.52)
                         if p_entry:
                             slot_obs.name = p_entry.zh_hant
+                            slot_obs.name_confidence = float(min(ln.confidence, score))
                             break
                     # Fallback: dedicated padded 2x crop of the top name strip if whole-card OCR missed the name
                     if slot_obs.name is None and card.shape[0] >= 16 and card.shape[1] >= 40:
@@ -392,20 +413,41 @@ class FrameParser:
                         n_lines, ms_n = self.ocr.read_lines(padded, upscale_if_narrow=0, min_confidence=0.35)
                         ocr_ms += ms_n
                         for ln in n_lines:
-                            p_entry, _ = self.db.match_pokemon(ln.text, min_score=0.50)
+                            p_entry, score = self.db.match_pokemon(ln.text, min_score=0.50)
                             if p_entry:
                                 slot_obs.name = p_entry.zh_hant
+                                slot_obs.name_confidence = float(min(ln.confidence, score))
                                 break
+                    self._prev_opp_sigs[slot_idx] = opp_sig
                     if slot_obs.name:
+                        self._cached_opp_slots[slot_idx] = slot_obs
                         obs.opponent_active_slots.append(slot_obs)
+                    else:
+                        self._cached_opp_slots.pop(slot_idx, None)
+                elif slot_idx in self._cached_opp_slots:
+                    cached_o = self._cached_opp_slots[slot_idx]
+                    obs.opponent_active_slots.append(
+                        ActiveSlotObservation(
+                            slot_index=cached_o.slot_index,
+                            name=cached_o.name,
+                            hp_pct=cached_o.hp_pct if cached_o.hp_is_exact else hp_est,
+                            hp_is_exact=cached_o.hp_is_exact,
+                            name_confidence=cached_o.name_confidence,
+                        )
+                    )
 
-                # Parse Player active HUD card(s)
-                for slot_idx, card_box, bar_box in pl_boxes:
-                    card = crop_norm(frame_bgr, card_box)
+            # Parse Player active HUD card(s) independently
+            for slot_idx, card_box, bar_box in pl_boxes:
+                card = crop_norm(frame_bgr, card_box)
+                pl_sig = cv2.resize(card, (48, 24)).ravel()
+                hp_est = estimate_hp_percent(crop_norm(frame_bgr, bar_box))
+                sel_cmd = _has_lime_glow(card) if is_doubles else True
+                if _mad(self._prev_pl_sigs.get(slot_idx), pl_sig) > 9.0:
+                    obs.ocr_triggered = True
                     slot_obs = ActiveSlotObservation(
                         slot_index=slot_idx,
-                        hp_pct=estimate_hp_percent(crop_norm(frame_bgr, bar_box)),
-                        is_selecting_command=_has_lime_glow(card) if is_doubles else True,
+                        hp_pct=hp_est,
+                        is_selecting_command=sel_cmd,
                     )
                     pl_lines, ms2 = self.ocr.read_lines(card, upscale_if_narrow=360)
                     ocr_ms += ms2
@@ -424,41 +466,65 @@ class FrameParser:
                     for ln in pl_lines:
                         if re.fullmatch(r"[\d/\s]+", ln.text):
                             continue
-                        p_entry, _ = self.db.match_pokemon(ln.text, min_score=0.52)
+                        p_entry, score = self.db.match_pokemon(ln.text, min_score=0.52)
                         if p_entry:
                             slot_obs.name = p_entry.zh_hant
+                            slot_obs.name_confidence = float(min(ln.confidence, score))
                             break
+                    self._prev_pl_sigs[slot_idx] = pl_sig
                     if slot_obs.name:
+                        self._cached_pl_slots[slot_idx] = slot_obs
                         obs.player_active_slots.append(slot_obs)
+                    else:
+                        self._cached_pl_slots.pop(slot_idx, None)
+                elif slot_idx in self._cached_pl_slots:
+                    cached_p = self._cached_pl_slots[slot_idx]
+                    obs.player_active_slots.append(
+                        ActiveSlotObservation(
+                            slot_index=cached_p.slot_index,
+                            name=cached_p.name,
+                            hp_current=cached_p.hp_current,
+                            hp_max=cached_p.hp_max,
+                            hp_pct=cached_p.hp_pct if cached_p.hp_is_exact else hp_est,
+                            hp_is_exact=cached_p.hp_is_exact,
+                            is_selecting_command=sel_cmd,
+                            name_confidence=cached_p.name_confidence,
+                        )
+                    )
 
-                # Mirror slot 0 (or command-selecting slot) to legacy single fields for backwards compatibility
-                if obs.opponent_active_slots:
-                    o0 = obs.opponent_active_slots[0]
-                    obs.opponent_active_name = o0.name
-                    obs.opponent_hp_pct = o0.hp_pct
-                    obs.opponent_hp_is_exact = o0.hp_is_exact
-                if obs.player_active_slots:
-                    p_sel = next((s for s in obs.player_active_slots if s.is_selecting_command), obs.player_active_slots[0])
-                    obs.player_active_name = p_sel.name
-                    obs.player_hp_current = p_sel.hp_current
-                    obs.player_hp_max = p_sel.hp_max
-                    obs.player_hp_pct = p_sel.hp_pct
+            # Mirror slot 0 (or command-selecting slot) to legacy single fields for backwards compatibility
+            if obs.opponent_active_slots:
+                o0 = obs.opponent_active_slots[0]
+                obs.opponent_active_name = o0.name
+                obs.opponent_hp_pct = o0.hp_pct
+                obs.opponent_hp_is_exact = o0.hp_is_exact
+            if obs.player_active_slots:
+                p_sel = next((s for s in obs.player_active_slots if s.is_selecting_command), obs.player_active_slots[0])
+                obs.player_active_name = p_sel.name
+                obs.player_hp_current = p_sel.hp_current
+                obs.player_hp_max = p_sel.hp_max
+                obs.player_hp_pct = p_sel.hp_pct
 
-                # Player 4 moves + PP (belongs to whichever player slot has the lime command glow)
-                moves_crop = crop_norm(frame_bgr, self.profile.get_box("player_moves_panel"))
+            # Player 4 moves + PP (per-panel diff gated)
+            moves_crop = crop_norm(frame_bgr, self.profile.get_box("player_moves_panel"))
+            mv_sig = cv2.resize(moves_crop, (48, 32)).ravel()
+            if _mad(self._prev_moves_sig, mv_sig) > 9.0:
+                obs.ocr_triggered = True
                 mv_lines, ms3 = self.ocr.read_lines(moves_crop, upscale_if_narrow=320)
                 ocr_ms += ms3
-                obs.player_moves = self._parse_move_panel(mv_lines)
-                if len(obs.opponent_active_slots) >= 2 or len(obs.player_active_slots) >= 2:
-                    obs.detected_format = "doubles"
-                    obs.detected_format_confidence = "strong"
-                self._prev_cmd_sig = cmd_sig
+                self._cached_moves = self._parse_move_panel(mv_lines)
+                self._prev_moves_sig = mv_sig
+            obs.player_moves = list(self._cached_moves)
+
+            if len(obs.opponent_active_slots) >= 2 or len(obs.player_active_slots) >= 2:
+                obs.detected_format = "doubles"
+                obs.detected_format_confidence = "strong"
 
         elif scene == SceneType.BATTLE_ACTION:
             if self.enable_live_subtitle_ocr:
                 sub_crop = crop_norm(frame_bgr, self.profile.get_box("battle_subtitle"))
                 sig, ratio = _white_text_signature(sub_crop, (128, 32))
-                if 0.0020 < ratio < 0.28 and _mask_change_ratio(self._prev_sub_sig, sig) > 0.32:
+                if 0.0020 < ratio < 0.28 and _mask_change_ratio(self._prev_sub_sig, sig) > 0.24:
                     lines, ms = self.ocr.read_lines(sub_crop, upscale_if_narrow=0, min_confidence=0.58)
                     ocr_ms += ms
                     obs.ocr_triggered = True
@@ -507,7 +573,13 @@ class FrameParser:
         obs.frame_ms = frame_ms
         obs.ocr_ms = ocr_ms
 
+        now_m = time.perf_counter()
+        if self.metrics._first_frame_ts is None:
+            self.metrics._first_frame_ts = now_m
         self.metrics.frames_processed += 1
+        elapsed_total = max(0.001, now_m - self.metrics._first_frame_ts)
+        if self.metrics.frames_processed >= 2:
+            self.metrics.effective_fps = round((self.metrics.frames_processed - 1) / elapsed_total, 2)
         self.metrics.total_frame_ms += frame_ms
         if obs.ocr_triggered:
             self.metrics.ocr_triggered_frames += 1

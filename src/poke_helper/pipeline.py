@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+import cv2
+
 from poke_helper.assistant.advisor import BattleAdvisor
 from poke_helper.assistant.llm_advisor import OpenAIMcpCoach
 from poke_helper.assistant.meta_stats import MetaStatsStore
@@ -67,6 +69,7 @@ class BattlePipeline:
         self._ai_busy: bool = False
         self._latest_ai_advice: dict[str, Any] | None = None
         self._last_ai_trigger_key: str = ""
+        self._last_frame: Any | None = None
         self.display_lang: str = get_settings().lang
         self._listeners: list[Callable[[dict[str, Any]], None]] = []
 
@@ -114,6 +117,25 @@ class BattlePipeline:
             self.parser.format_hint = self.tracker.session.format
         self._notify()
 
+    def capture_last_frame_jpeg(self, max_width: int = 960, quality: int = 75) -> bytes | None:
+        """Encode the most recent captured BGR frame as a compact JPEG thumbnail for trace debugging."""
+        with self._lock:
+            frame = self._last_frame
+        if frame is None:
+            return None
+        try:
+            h, w = frame.shape[:2]
+            img = frame
+            if w > max_width > 0:
+                new_h = max(1, int(round(h * (max_width / float(w)))))
+                img = cv2.resize(frame, (max_width, new_h), interpolation=cv2.INTER_AREA)
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+            if not ok:
+                return None
+            return buf.tobytes()
+        except Exception:
+            return None
+
     def trigger_ai_advice_async(self, force: bool = False) -> bool:
         """Run OpenAI-compatible MCP coach in a background thread without blocking video/OCR."""
         if not self.llm_coach.config.enabled:
@@ -131,6 +153,8 @@ class BattlePipeline:
             turn = sess.turn
             phase = sess.phase
             battle_format = sess.format
+            scene = self._last_scene
+        frame_jpeg = self.capture_last_frame_jpeg()
         self._notify()
 
         def _worker() -> None:
@@ -141,6 +165,9 @@ class BattlePipeline:
                     turn=turn,
                     phase=phase,
                     battle_format=battle_format,
+                    trigger_source="auto",
+                    scene=scene,
+                    frame_jpeg=frame_jpeg,
                 )
                 with self._lock:
                     self._latest_ai_advice = res.to_dict()
@@ -160,6 +187,8 @@ class BattlePipeline:
             turn = self.tracker.session.turn
             phase = self.tracker.session.phase
             battle_format = self.tracker.session.format
+            scene = self._last_scene
+        frame_jpeg = self.capture_last_frame_jpeg()
         self._notify()
         try:
             res = self.llm_coach.advise(
@@ -168,6 +197,9 @@ class BattlePipeline:
                 turn=turn,
                 phase=phase,
                 battle_format=battle_format,
+                trigger_source="manual",
+                scene=scene,
+                frame_jpeg=frame_jpeg,
             )
             out = res.to_dict()
             with self._lock:
@@ -248,7 +280,7 @@ class BattlePipeline:
         self,
         serial: str | None = None,
         size: str = "1600x720",
-        fps: float = 2.0,
+        fps: float = 5.0,
         enable_live_subtitle_ocr: bool = True,
     ) -> None:
         self.stop()
@@ -318,7 +350,9 @@ class BattlePipeline:
                         timestamp_s=frame.timestamp_s,
                         frame_index=frame.frame_index,
                     )
+                    self.parser.metrics.dropped_frames = int(getattr(source, "dropped_frames", 0) or 0)
                     with self._lock:
+                        self._last_frame = frame.image
                         # Auto-archive finished/progressed match and roll over on next match's Preview/Intro
                         rolled_over = False
                         if obs.scene in (SceneType.TEAM_PREVIEW, SceneType.BATTLE_INTRO) and (
@@ -400,6 +434,7 @@ class BattlePipeline:
             self._source = None
             self._thread = None
             self._mode = "idle"
+            self._last_frame = None
             if self.tracker.session.events:
                 self.storage.save(self.tracker.session)
         self._notify()

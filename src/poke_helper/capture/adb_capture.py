@@ -90,14 +90,14 @@ def capture_single_screenshot(serial: str | None = None, adb_path: str | None = 
 
 
 class AdbStreamCapture(FrameSource):
-    """Continuous hardware-encoded H.264 capture from an Android device via ADB."""
+    """Continuous hardware-encoded H.264 capture from an Android device via ADB with decoupled decode buffer."""
 
     def __init__(
         self,
         serial: str | None = None,
         size: str = "1600x720",
         bit_rate: int = 2_000_000,
-        target_fps: float = 2.0,
+        target_fps: float = 5.0,
         segment_seconds: int = 170,
         adb_path: str | None = None,
     ) -> None:
@@ -109,6 +109,11 @@ class AdbStreamCapture(FrameSource):
         self.adb_path = adb_path
         self._stop_event = threading.Event()
         self._proc: subprocess.Popen[bytes] | None = None
+        self._frame_lock = threading.Lock()
+        self._frame_ready = threading.Event()
+        self._latest_frame: CapturedFrame | None = None
+        self._decoder_thread: threading.Thread | None = None
+        self.dropped_frames: int = 0
 
     def _adb_cmd_prefix(self) -> list[str]:
         adb = resolve_adb_binary(self.adb_path)
@@ -119,9 +124,14 @@ class AdbStreamCapture(FrameSource):
 
     def start(self) -> None:
         self._stop_event.clear()
+        self._frame_ready.clear()
+        with self._frame_lock:
+            self._latest_frame = None
+        self.dropped_frames = 0
 
     def stop(self) -> None:
         self._stop_event.set()
+        self._frame_ready.set()
         # Gracefully stop screenrecord on device so stdout flushes cleanly
         try:
             subprocess.run(
@@ -139,9 +149,12 @@ class AdbStreamCapture(FrameSource):
                 self._proc.wait(timeout=2)
             except Exception:
                 self._proc.kill()
+        if self._decoder_thread is not None and self._decoder_thread.is_alive():
+            self._decoder_thread.join(timeout=2.0)
+        self._decoder_thread = None
         self._proc = None
 
-    def frames(self) -> Iterator[CapturedFrame]:
+    def _decode_loop(self) -> None:
         sample_interval = 1.0 / self.target_fps
         last_emit = 0.0
         frame_idx = 0
@@ -179,12 +192,17 @@ class AdbStreamCapture(FrameSource):
                     last_emit = now
                     frame_idx += 1
                     bgr = av_frame.to_ndarray(format="bgr24")
-                    yield CapturedFrame(
+                    cf = CapturedFrame(
                         image=bgr,
                         timestamp_s=now - t0,
                         frame_index=frame_idx,
                         source=f"adb:{self.serial or 'default'}",
                     )
+                    with self._frame_lock:
+                        if self._latest_frame is not None:
+                            self.dropped_frames += 1
+                        self._latest_frame = cf
+                    self._frame_ready.set()
                 container.close()
             except av.error.EOFError:
                 pass
@@ -198,3 +216,16 @@ class AdbStreamCapture(FrameSource):
                 self._proc = None
             if not self._stop_event.is_set():
                 time.sleep(0.15)
+
+    def frames(self) -> Iterator[CapturedFrame]:
+        self._decoder_thread = threading.Thread(target=self._decode_loop, daemon=True)
+        self._decoder_thread.start()
+        while not self._stop_event.is_set():
+            if not self._frame_ready.wait(timeout=0.5):
+                continue
+            with self._frame_lock:
+                frame = self._latest_frame
+                self._latest_frame = None
+                self._frame_ready.clear()
+            if frame is not None:
+                yield frame

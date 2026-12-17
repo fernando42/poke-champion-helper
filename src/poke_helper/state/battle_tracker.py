@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 import re
 import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
+from poke_helper.assistant.battle_mechanics import (
+    CONSUMABLE_ITEMS,
+    compute_stats_for_entry,
+    resolve_mega_entry,
+)
 from poke_helper.assistant.pokedex_data import PokedexDB, get_pokedex_db, normalize_ocr_text
 from poke_helper.state.models import (
     BattleSession,
@@ -44,6 +50,8 @@ class BattleTracker:
         self.db = db or get_pokedex_db()
         self.team_store = team_store
         self.bound_team_id: str | None = None
+        self._bound_team_species: set[str] = set()
+        self._bound_team_dex_ids: set[int] = set()
         self.session = BattleSession(session_id=session_id or uuid.uuid4().hex[:12])
         self._format_source: str = "default"  # "default" | "team" | "visual_strong"
         self._had_command_select: bool = False
@@ -55,15 +63,22 @@ class BattleTracker:
         self._had_move_execution_since_command: bool = False
         self._turn_move_counts: dict[int, int] = {}
         self._turn_normal_priority_order: dict[int, list[tuple[str, str, str]]] = {}
+        self._pending_opp_hp: dict[str, float] = {}
+        self._pending_opp_names: dict[int, tuple[str, int]] = {}
 
     def apply_user_team(self, team: UserTeam, override_format: bool = True) -> None:
         """Bind a user-configured UserTeam onto player_team, injecting exact Lv50 stats, nature, ability, item, and 4 moves."""
         self.bound_team_id = team.team_id
+        self._bound_team_species = set()
+        self._bound_team_dex_ids = set()
         if override_format and team.format in ("singles", "doubles"):
             self.session.format = team.format
             self._format_source = "team"
         for member in team.members:
             mon = self._ensure_pokemon("player", member.species)
+            self._bound_team_species.add(mon.name)
+            if mon.dex_id is not None:
+                self._bound_team_dex_ids.add(mon.dex_id)
             if member.item:
                 mon.item = member.item
             if member.ability:
@@ -72,6 +87,9 @@ class BattleTracker:
                 mon.nature = member.nature
             if member.notes:
                 mon.notes = member.notes
+            sp_plain = member.sp_spread.to_plain_dict()
+            if sp_plain:
+                mon.sp_spread.update(sp_plain)
             exact = member.stats.to_plain_dict()
             if exact:
                 mon.exact_stats.update(exact)
@@ -88,6 +106,8 @@ class BattleTracker:
     def reset(self, session_id: str | None = None) -> BattleSession:
         self.session = BattleSession(session_id=session_id or uuid.uuid4().hex[:12])
         self.bound_team_id = None
+        self._bound_team_species.clear()
+        self._bound_team_dex_ids.clear()
         self._format_source = "default"
         self._had_command_select = False
         self.just_ended = False
@@ -98,6 +118,8 @@ class BattleTracker:
         self._had_move_execution_since_command = False
         self._turn_move_counts.clear()
         self._turn_normal_priority_order.clear()
+        self._pending_opp_hp.clear()
+        self._pending_opp_names.clear()
         if self.team_store:
             active = self.team_store.get_active_team()
             if active:
@@ -164,15 +186,97 @@ class BattleTracker:
         team = self.session.player_team if side == "player" else self.session.opponent_team
         entry, _ = self.db.match_pokemon(name, min_score=0.52)
         canonical = entry.zh_hant if entry else name
-        if canonical not in team:
-            team[canonical] = PokemonBattleState(
-                name=canonical,
-                dex_id=entry.dex_id if entry else None,
-                form_id=entry.form_id if entry else 0,
-                side=side,  # type: ignore[arg-type]
-                is_mega="超級" in canonical,
-            )
+        if canonical in team:
+            return team[canonical]
+        # Reuse already Mega-evolved entry if HUD/subtitle still refers to its base species
+        for existing in team.values():
+            if existing.is_mega and (
+                existing.base_species == canonical
+                or (entry is not None and existing.dex_id is not None and existing.dex_id == entry.dex_id)
+            ):
+                return existing
+        team[canonical] = PokemonBattleState(
+            name=canonical,
+            dex_id=entry.dex_id if entry else None,
+            form_id=entry.form_id if entry else 0,
+            side=side,  # type: ignore[arg-type]
+            is_mega="超級" in canonical,
+        )
         return team[canonical]
+
+    def _resolve_player_hud_name(self, raw_name: str, conf: float = 1.0) -> str | None:
+        """Constrain noisy player HUD OCR to the bound user team when available."""
+        entry, _ = self.db.match_pokemon(raw_name, min_score=0.52)
+        if not self._bound_team_species:
+            return entry.zh_hant if entry else raw_name
+        if entry and (entry.zh_hant in self._bound_team_species or entry.dex_id in self._bound_team_dex_ids):
+            return entry.zh_hant
+        # Fuzzy match directly against bound 6 species (prevents 大狃拉 -> 大牙狸 noise)
+        q_norm = normalize_ocr_text(raw_name).lower()
+        best_sp = None
+        best_score = 0.0
+        for sp in self._bound_team_species:
+            sp_ent = self.db.pokemon_by_name.get(sp)
+            cands = [sp]
+            if sp_ent:
+                cands.extend([sp_ent.zh_hans, sp_ent.en, sp_ent.ja, sp_ent.ko])
+            for c in cands:
+                if not c:
+                    continue
+                cn = normalize_ocr_text(c).lower()
+                sc = SequenceMatcher(None, q_norm, cn).ratio()
+                if sc > best_score:
+                    best_score = sc
+                    best_sp = sp
+        if best_sp and best_score >= 0.55:
+            return best_sp
+        if conf < 0.88:
+            return None
+        return entry.zh_hant if entry else raw_name
+
+    def _should_apply_hud_hp(
+        self,
+        mon: PokemonBattleState,
+        hp_pct: float | None,
+        hp_is_exact: bool,
+        slot_key: str,
+    ) -> bool:
+        """Guard against voluntary-switch dark-bar 0% HP false positives."""
+        if hp_pct is None or mon.is_fainted:
+            return False
+        if hp_is_exact:
+            self._pending_opp_hp.pop(slot_key, None)
+            return True
+        # Pixel bar estimate ONLY: NEVER allow 0% (or <5%) dark frames to zero out an active Pokémon
+        if hp_pct < 5.0:
+            return False
+        if mon.hp_pct == 100.0 and hp_pct >= 96.0:
+            return False
+        prev_cand = self._pending_opp_hp.get(slot_key)
+        if prev_cand is not None and abs(prev_cand - hp_pct) <= 8.0:
+            self._pending_opp_hp.pop(slot_key, None)
+            return True
+        if abs(mon.hp_pct - hp_pct) <= 12.0:
+            self._pending_opp_hp.pop(slot_key, None)
+            return True
+        self._pending_opp_hp[slot_key] = hp_pct
+        return False
+
+    def _reconcile_actor_side(self, actor_name: str | None, side: str, raw: str) -> str:
+        """Correct mis-colored History Modal pills when a bound user team makes ownership unambiguous."""
+        if not self._bound_team_species or not actor_name or side != "player":
+            return side
+        ent = self.db.pokemon_by_name.get(actor_name)
+        in_player = (
+            actor_name in self._bound_team_species
+            or (ent is not None and ent.dex_id in self._bound_team_dex_ids)
+        )
+        if in_player:
+            return side
+        explicit_player = any(k in raw for k in ("上吧", "我方", "Go!", "ゆけっ", "가랏"))
+        if not explicit_player and (actor_name in self.session.opponent_team or bool(self.session.opponent_team)):
+            return "opponent"
+        return side
 
     def _set_active(self, side: str, name: str) -> PokemonBattleState:
         team = self.session.player_team if side == "player" else self.session.opponent_team
@@ -182,10 +286,17 @@ class BattleTracker:
             if mon.name not in actives:
                 actives.append(mon.name)
                 if len(actives) > 2:
-                    actives.pop(0)
+                    removed = actives.pop(0)
+                    if removed in team:
+                        team[removed].stat_stages.clear()
+                        team[removed].volatile_effects.clear()
             for p in team.values():
                 p.is_active = p.name in actives
         else:
+            for prev_name in list(actives):
+                if prev_name != mon.name and prev_name in team:
+                    team[prev_name].stat_stages.clear()
+                    team[prev_name].volatile_effects.clear()
             actives[:] = [mon.name]
             for p in team.values():
                 p.is_active = p.name == mon.name
@@ -198,11 +309,16 @@ class BattleTracker:
     def _set_actives_list(self, side: str, names: list[str]) -> list[PokemonBattleState]:
         """Set the exact 1 (Singles) or 2 (Doubles) active Pokémon currently visible on the HUD."""
         team = self.session.player_team if side == "player" else self.session.opponent_team
+        old_actives = list(self.session.player_actives if side == "player" else self.session.opponent_actives)
         mons = [self._ensure_pokemon(side, n) for n in names if n]
         canonical_names = []
         for m in mons:
             if m.name not in canonical_names:
                 canonical_names.append(m.name)
+        for old_n in old_actives:
+            if old_n not in canonical_names and old_n in team:
+                team[old_n].stat_stages.clear()
+                team[old_n].volatile_effects.clear()
         for p in team.values():
             p.is_active = p.name in canonical_names
         if side == "player":
@@ -337,34 +453,81 @@ class BattleTracker:
 
         # 3. HUD active Pokémon & exact HP / PP tracking (supports 1v1 Singles and 2v2 Doubles)
         if obs.opponent_active_slots:
-            self._set_actives_list("opponent", [s.name for s in obs.opponent_active_slots if s.name])
+            confirmed_opp_slots = []
             for slot in obs.opponent_active_slots:
                 if not slot.name:
                     continue
-                opp = self._ensure_pokemon("opponent", slot.name)
-                if slot.hp_pct is not None and (slot.hp_is_exact or opp.hp_pct == 100.0):
-                    prev_pct = opp.hp_pct
-                    opp.hp_pct = slot.hp_pct
-                    if slot.hp_is_exact and prev_pct - slot.hp_pct >= 2.0:
+                ent, _ = self.db.match_pokemon(slot.name, min_score=0.52)
+                cname = ent.zh_hant if ent else slot.name
+                conf = getattr(slot, "name_confidence", 1.0)
+                if conf < 0.85 and cname not in self.session.opponent_team and bool(self.session.opponent_actives):
+                    prev_nm, cnt = self._pending_opp_names.get(slot.slot_index, ("", 0))
+                    if prev_nm == cname and cnt >= 1:
+                        confirmed_opp_slots.append((slot, cname))
+                        self._pending_opp_names.pop(slot.slot_index, None)
+                    else:
+                        self._pending_opp_names[slot.slot_index] = (cname, 1)
+                else:
+                    self._pending_opp_names.pop(slot.slot_index, None)
+                    confirmed_opp_slots.append((slot, cname))
+
+            if confirmed_opp_slots:
+                prev_opp_actives = set(self.session.opponent_actives)
+                self._set_actives_list("opponent", [cname for _, cname in confirmed_opp_slots])
+                for slot, cname in confirmed_opp_slots:
+                    opp = self._ensure_pokemon("opponent", cname)
+                    if opp.name not in prev_opp_actives:
                         self._add_event(
                             OperationEvent(
                                 turn=self.session.turn,
                                 timestamp_s=obs.timestamp_s,
                                 side="opponent",
-                                event_type=EventType.HP_CHANGE,
+                                event_type=EventType.SWITCH_IN,
                                 actor=opp.name,
-                                hp_pct_before=prev_pct,
-                                hp_pct_after=slot.hp_pct,
-                                detail=f"對手 {opp.name} HP {prev_pct:.0f}% → {slot.hp_pct:.0f}%",
+                                detail=f"對手 派出了 {opp.name}",
                                 source=EventSource.LIVE,
-                            )
+                            ),
+                            dedup_window_key=f"send|{self.session.turn}|opponent|{opp.name}",
                         )
+                    if self._should_apply_hud_hp(opp, slot.hp_pct, slot.hp_is_exact, f"opp_{slot.slot_index}"):
+                        prev_pct = opp.hp_pct
+                        assert slot.hp_pct is not None
+                        opp.hp_pct = slot.hp_pct
+                        if slot.hp_is_exact and prev_pct - opp.hp_pct >= 2.0:
+                            self._add_event(
+                                OperationEvent(
+                                    turn=self.session.turn,
+                                    timestamp_s=obs.timestamp_s,
+                                    side="opponent",
+                                    event_type=EventType.HP_CHANGE,
+                                    actor=opp.name,
+                                    hp_pct_before=prev_pct,
+                                    hp_pct_after=opp.hp_pct,
+                                    detail=f"對手 {opp.name} HP {prev_pct:.0f}% → {opp.hp_pct:.0f}%",
+                                    source=EventSource.LIVE,
+                                )
+                            )
         elif obs.opponent_active_name:
+            prev_opp_actives = set(self.session.opponent_actives)
             opp = self._set_active("opponent", obs.opponent_active_name)
-            if obs.opponent_hp_pct is not None and (obs.opponent_hp_is_exact or opp.hp_pct == 100.0):
+            if opp.name not in prev_opp_actives:
+                self._add_event(
+                    OperationEvent(
+                        turn=self.session.turn,
+                        timestamp_s=obs.timestamp_s,
+                        side="opponent",
+                        event_type=EventType.SWITCH_IN,
+                        actor=opp.name,
+                        detail=f"對手 派出了 {opp.name}",
+                        source=EventSource.LIVE,
+                    ),
+                    dedup_window_key=f"send|{self.session.turn}|opponent|{opp.name}",
+                )
+            if self._should_apply_hud_hp(opp, obs.opponent_hp_pct, obs.opponent_hp_is_exact, "opp_0"):
                 prev_pct = opp.hp_pct
+                assert obs.opponent_hp_pct is not None
                 opp.hp_pct = obs.opponent_hp_pct
-                if obs.opponent_hp_is_exact and prev_pct - obs.opponent_hp_pct >= 2.0:
+                if obs.opponent_hp_is_exact and prev_pct - opp.hp_pct >= 2.0:
                     self._add_event(
                         OperationEvent(
                             turn=self.session.turn,
@@ -373,8 +536,8 @@ class BattleTracker:
                             event_type=EventType.HP_CHANGE,
                             actor=opp.name,
                             hp_pct_before=prev_pct,
-                            hp_pct_after=obs.opponent_hp_pct,
-                            detail=f"對手 {opp.name} HP {prev_pct:.0f}% → {obs.opponent_hp_pct:.0f}%",
+                            hp_pct_after=opp.hp_pct,
+                            detail=f"對手 {opp.name} HP {prev_pct:.0f}% → {opp.hp_pct:.0f}%",
                             source=EventSource.LIVE,
                         )
                     )
@@ -383,12 +546,18 @@ class BattleTracker:
             opp.hp_pct = obs.opponent_hp_pct
 
         if obs.player_active_slots:
-            self._set_actives_list("player", [s.name for s in obs.player_active_slots if s.name])
-            cmd_owner: PokemonBattleState | None = None
+            resolved_pl_slots: list[tuple[Any, str]] = []
             for slot in obs.player_active_slots:
                 if not slot.name:
                     continue
-                pl = self._ensure_pokemon("player", slot.name)
+                rname = self._resolve_player_hud_name(slot.name, getattr(slot, "name_confidence", 1.0))
+                if rname:
+                    resolved_pl_slots.append((slot, rname))
+            if resolved_pl_slots:
+                self._set_actives_list("player", [rname for _, rname in resolved_pl_slots])
+            cmd_owner: PokemonBattleState | None = None
+            for slot, rname in resolved_pl_slots:
+                pl = self._ensure_pokemon("player", rname)
                 if slot.is_selecting_command:
                     cmd_owner = pl
                     self.session.player_active = pl.name
@@ -412,10 +581,10 @@ class BattleTracker:
                                 source=EventSource.LIVE,
                             )
                         )
-                elif slot.hp_pct is not None:
+                elif slot.hp_pct is not None and slot.hp_pct >= 5.0:
                     pl.hp_pct = slot.hp_pct
-            if cmd_owner is None and obs.player_active_slots and obs.player_active_slots[0].name:
-                cmd_owner = self._ensure_pokemon("player", obs.player_active_slots[0].name)
+            if cmd_owner is None and resolved_pl_slots:
+                cmd_owner = self._ensure_pokemon("player", resolved_pl_slots[0][1])
             if cmd_owner is not None:
                 for mv_obs in obs.player_moves:
                     existing = next((m for m in cmd_owner.moves if m.name == mv_obs.name), None)
@@ -429,46 +598,48 @@ class BattleTracker:
                     if mv_obs.pp_max is not None:
                         existing.pp_max = mv_obs.pp_max
         elif obs.player_active_name:
-            pl = self._set_active("player", obs.player_active_name)
-            if obs.player_hp_current is not None and obs.player_hp_max is not None:
-                prev_cur = pl.hp_current
-                pl.hp_current = obs.player_hp_current
-                pl.hp_max = obs.player_hp_max
-                pl.hp_pct = round(100.0 * obs.player_hp_current / max(obs.player_hp_max, 1), 1)
-                if prev_cur is not None and prev_cur != obs.player_hp_current:
-                    self._add_event(
-                        OperationEvent(
-                            turn=self.session.turn,
-                            timestamp_s=obs.timestamp_s,
-                            side="player",
-                            event_type=EventType.HP_CHANGE,
-                            actor=pl.name,
-                            hp_before=prev_cur,
-                            hp_after=obs.player_hp_current,
-                            detail=f"我方 {pl.name} HP {prev_cur} → {obs.player_hp_current}/{obs.player_hp_max}",
-                            source=EventSource.LIVE,
+            rname = self._resolve_player_hud_name(obs.player_active_name)
+            if rname:
+                pl = self._set_active("player", rname)
+                if obs.player_hp_current is not None and obs.player_hp_max is not None:
+                    prev_cur = pl.hp_current
+                    pl.hp_current = obs.player_hp_current
+                    pl.hp_max = obs.player_hp_max
+                    pl.hp_pct = round(100.0 * obs.player_hp_current / max(obs.player_hp_max, 1), 1)
+                    if prev_cur is not None and prev_cur != obs.player_hp_current:
+                        self._add_event(
+                            OperationEvent(
+                                turn=self.session.turn,
+                                timestamp_s=obs.timestamp_s,
+                                side="player",
+                                event_type=EventType.HP_CHANGE,
+                                actor=pl.name,
+                                hp_before=prev_cur,
+                                hp_after=obs.player_hp_current,
+                                detail=f"我方 {pl.name} HP {prev_cur} → {obs.player_hp_current}/{obs.player_hp_max}",
+                                source=EventSource.LIVE,
+                            )
                         )
-                    )
-            elif obs.player_hp_pct is not None:
-                pl.hp_pct = obs.player_hp_pct
+                elif obs.player_hp_pct is not None and obs.player_hp_pct >= 5.0:
+                    pl.hp_pct = obs.player_hp_pct
 
-            # Update player moves & detect PP decrements
-            for mv_obs in obs.player_moves:
-                existing = next((m for m in pl.moves if m.name == mv_obs.name), None)
-                if existing is None:
-                    pl.record_move(mv_obs.name, pp_max=mv_obs.pp_max, increment_used=False)
-                    existing = pl.moves[-1]
-                if mv_obs.pp_current is not None:
-                    if existing.pp_current is not None and mv_obs.pp_current < existing.pp_current:
-                        existing.pp_used += existing.pp_current - mv_obs.pp_current
-                    existing.pp_current = mv_obs.pp_current
-                if mv_obs.pp_max is not None:
-                    existing.pp_max = mv_obs.pp_max
+                # Update player moves & detect PP decrements
+                for mv_obs in obs.player_moves:
+                    existing = next((m for m in pl.moves if m.name == mv_obs.name), None)
+                    if existing is None:
+                        pl.record_move(mv_obs.name, pp_max=mv_obs.pp_max, increment_used=False)
+                        existing = pl.moves[-1]
+                    if mv_obs.pp_current is not None:
+                        if existing.pp_current is not None and mv_obs.pp_current < existing.pp_current:
+                            existing.pp_used += existing.pp_current - mv_obs.pp_current
+                        existing.pp_current = mv_obs.pp_current
+                    if mv_obs.pp_max is not None:
+                        existing.pp_max = mv_obs.pp_max
 
         # 4. Live Battle Subtitle parsing (with temporal debounce)
         if obs.subtitle_text:
             norm = normalize_ocr_text(obs.subtitle_text)
-            if norm != self._last_subtitle_norm or (obs.timestamp_s - self._last_subtitle_ts) > 4.0:
+            if norm != self._last_subtitle_norm or (obs.timestamp_s - self._last_subtitle_ts) > 2.2:
                 self._last_subtitle_norm = norm
                 self._last_subtitle_ts = obs.timestamp_s
                 self._parse_event_sentence(
@@ -593,7 +764,7 @@ class BattleTracker:
                     )
                 )
 
-        # Pattern 2: Mega Evolution (zh-Hant / zh-Hans / en / ja / ko)
+        # Pattern 2: Mega Evolution (zh-Hant / zh-Hans / en / ja / ko) -> In-place upgrade!
         m_mega = (
             re.search(r"(?:[對对]手的)?(.+?)(?:超[級级][進进]化成了|超[級级][進进]化)\s*(.+)", raw)
             or re.search(r"(?:The opposing\s+)?(.+?)\s+has Mega Evolved into\s+(.+)", raw, flags=re.IGNORECASE)
@@ -601,13 +772,66 @@ class BattleTracker:
             or re.search(r"(?:상대\s+)?(.+?)(?:은|는)\s+(.+?)(?:으로|로)\s*메가진화했다", raw)
         )
         if m_mega:
-            mega_entry, _ = self.db.match_pokemon(m_mega.group(2))
             base_entry, _ = self.db.match_pokemon(m_mega.group(1))
+            mega_entry, _ = self.db.match_pokemon(m_mega.group(2))
+            team = self.session.player_team if side == "player" else self.session.opponent_team
+            actives = self.session.player_actives if side == "player" else self.session.opponent_actives
+
+            # Locate existing base Pokémon to upgrade in-place (preserving HP, moves, item, SP, stages)
+            existing_key: str | None = None
+            if base_entry and base_entry.zh_hant in team:
+                existing_key = base_entry.zh_hant
+            elif base_entry:
+                for k, cand in team.items():
+                    if cand.dex_id == base_entry.dex_id and not cand.is_mega:
+                        existing_key = k
+                        break
+
+            # If player's base Pokémon holds a Mega Stone (e.g. Garchompite Z) and OCR omitted 'Z', resolve exact Mega Z entry!
+            if existing_key and team[existing_key].item:
+                stone_mega = resolve_mega_entry(base_entry or self.db.pokemon_by_name.get(existing_key), team[existing_key].item, self.db)
+                if stone_mega is not None:
+                    mega_entry = stone_mega
+
             mega_name = mega_entry.zh_hant if mega_entry else (
                 f"超級{base_entry.zh_hant}" if base_entry else m_mega.group(2).strip("！! ")
             )
-            mon = self._set_active(side, mega_name)
-            mon.is_mega = True
+
+            if existing_key and existing_key != mega_name:
+                mon = team.pop(existing_key)
+                old_exact = dict(mon.exact_stats)
+                mon.base_species = existing_key
+                mon.name = mega_name
+                mon.is_mega = True
+                if mega_entry:
+                    mon.dex_id = mega_entry.dex_id
+                    mon.form_id = mega_entry.form_id
+                    fb_ent = base_entry or self.db.pokemon_by_name.get(existing_key)
+                    new_stats = compute_stats_for_entry(
+                        mega_entry,
+                        sp_spread=mon.sp_spread,
+                        nature_name=mon.nature,
+                        db=self.db,
+                        fallback_base_entry=fb_ent,
+                        fallback_base_stats=old_exact,
+                    )
+                    if new_stats:
+                        mon.exact_stats.update(new_stats)
+                team[mega_name] = mon
+                actives[:] = [mega_name if a == existing_key else a for a in actives]
+                if side == "player":
+                    if self.session.player_active == existing_key:
+                        self.session.player_active = mega_name
+                    if self.session.selecting_pokemon == existing_key:
+                        self.session.selecting_pokemon = mega_name
+                else:
+                    if self.session.opponent_active == existing_key:
+                        self.session.opponent_active = mega_name
+                mon = self._set_active(side, mega_name)
+            else:
+                mon = self._set_active(side, mega_name)
+                mon.is_mega = True
+
             return self._add_event(
                 OperationEvent(
                     turn=turn,
@@ -617,7 +841,8 @@ class BattleTracker:
                     actor=mon.name,
                     detail=f"{'對手' if side == 'opponent' else '我方'} {mon.name} 超級進化！",
                     source=source,
-                )
+                ),
+                dedup_window_key=f"mega|{side}|{mon.name}",
             )
 
         # Pattern 3: Move used (zh-Hant / zh-Hans / en / ja / ko)
@@ -632,6 +857,8 @@ class BattleTracker:
             p_entry, _ = self.db.match_pokemon(raw_actor)
             m_entry, _ = self.db.match_move(raw_move)
             if p_entry or m_entry:
+                if p_entry:
+                    side = self._reconcile_actor_side(p_entry.zh_hant, side, raw)
                 actor_name = p_entry.zh_hant if p_entry else (
                     self.session.opponent_active if side == "opponent" else self.session.player_active
                 )
@@ -689,6 +916,43 @@ class BattleTracker:
                             prev_list.append((side, actor_name, move_name))
                 return added
 
+        # Pattern 4b: Voluntary Switch-Out (preserves HP%, clears active & stat stages)
+        m_withdraw = (
+            re.search(r"(?:[對对]手)?收回了\s*(.+)", raw)
+            or re.search(r"(?:回來吧|回来吧|退回了)[！!]?\s*(.+)", raw)
+            or re.search(r"(.+?)\s*(?:回到了|退回了).*球", raw)
+            or re.search(r"(?:The opposing trainer\s+)?withdrew\s+(.+)", raw, flags=re.IGNORECASE)
+            or re.search(r"Come back,?\s+(.+)", raw, flags=re.IGNORECASE)
+            or re.search(r"(.+?)(?:をひっこめた|もどれ)", raw)
+            or re.search(r"(.+?)(?:을|를)\s*불러들였다|돌아와\s*(.+)", raw)
+        )
+        if m_withdraw:
+            target_raw = next((g for g in m_withdraw.groups() if g), "")
+            p_entry, _ = self.db.match_pokemon(target_raw)
+            if p_entry:
+                is_player_back = any(k in raw for k in ("回來吧", "回来吧", "Come back", "もどれ", "돌아와"))
+                out_side = hint_side or ("player" if is_player_back else side)
+                out_side = self._reconcile_actor_side(p_entry.zh_hant, out_side, raw)
+                mon = self._ensure_pokemon(out_side, p_entry.zh_hant)
+                mon.is_active = False
+                mon.stat_stages.clear()
+                mon.volatile_effects.clear()
+                actives = self.session.player_actives if out_side == "player" else self.session.opponent_actives
+                if mon.name in actives:
+                    actives.remove(mon.name)
+                return self._add_event(
+                    OperationEvent(
+                        turn=turn,
+                        timestamp_s=timestamp_s,
+                        side=out_side,  # type: ignore[arg-type]
+                        event_type=EventType.SWITCH_OUT,
+                        actor=mon.name,
+                        detail=f"{'對手' if out_side == 'opponent' else '我方'} 收回了 {mon.name}（保留 {mon.hp_pct:.0f}% HP）",
+                        source=source,
+                    ),
+                    dedup_window_key=f"withdraw|{turn}|{out_side}|{mon.name}",
+                )
+
         # Pattern 4: Switch-in (zh-Hant / zh-Hans / en / ja / ko)
         m_send = (
             re.search(r"(?:派出了|上吧[！!]?)\s*(.+)", raw)
@@ -701,6 +965,7 @@ class BattleTracker:
             if p_entry:
                 is_player_send = any(k in raw for k in ("上吧", "Go!", "ゆけっ", "가랏"))
                 send_side = hint_side or ("player" if is_player_send else "opponent")
+                send_side = self._reconcile_actor_side(p_entry.zh_hant, send_side, raw)
                 mon = self._set_active(send_side, p_entry.zh_hant)
                 return self._add_event(
                     OperationEvent(
@@ -753,30 +1018,46 @@ class BattleTracker:
                     dedup_window_key=f"faint|{side}|{mon.name}",
                 )
 
-        # Pattern 6: Held item revealed ("貓鼬斬使用了 劇毒寶珠！" / "因劇毒寶珠而中毒了")
-        m_item_use = re.search(r"(?:[對对]手的)?(.+?)(?:使用了|因)\s*(.+?)(?:[！!]|而|$)", raw)
-        if m_item_use and ("持有物" in tag or "寶珠" in norm or "果" in norm or "東西" in norm or "披帶" in norm):
+        # Pattern 6: Held item revealed / consumed ("貓鼬斬使用了 劇毒寶珠！" / "大狃拉的 白色香草 恢復了能力！")
+        m_item_use = (
+            re.search(r"(?:[對对]手的)?(.+?)(?:使用了|因|的)\s*(.+?)(?:[！!]|而|恢復|恢复|$)", raw)
+        )
+        if m_item_use and (
+            "持有物" in tag
+            or any(k in norm for k in ("寶珠", "果", "東西", "披帶", "香草", "氣球", "頭盔", "按鍵", "能量"))
+        ):
             i_entry, _ = self.db.match_item(m_item_use.group(2))
             if i_entry:
                 p_entry, _ = self.db.match_pokemon(m_item_use.group(1))
+                eff_side = self._reconcile_actor_side(p_entry.zh_hant, side, raw) if p_entry else side
                 actor_name = p_entry.zh_hant if p_entry else (
-                    self.session.opponent_active if side == "opponent" else self.session.player_active
+                    self.session.opponent_active if eff_side == "opponent" else self.session.player_active
                 )
                 if actor_name:
-                    mon = self._ensure_pokemon(side, actor_name)
+                    mon = self._ensure_pokemon(eff_side, actor_name)
                     mon.item = i_entry.zh_hant
+                    if i_entry.zh_hant in CONSUMABLE_ITEMS or any(
+                        k in raw for k in ("吃掉了", "用掉了", "恢復了", "恢复了", "發動後消失")
+                    ):
+                        mon.item_consumed = True
+                        if i_entry.zh_hant == "白色香草":
+                            for sk in list(mon.stat_stages.keys()):
+                                if mon.stat_stages[sk] < 0:
+                                    mon.stat_stages[sk] = 0
+                        if mon.ability == "輕裝" and "unburden" not in mon.volatile_effects:
+                            mon.volatile_effects.append("unburden")
                 return self._add_event(
                     OperationEvent(
                         turn=turn,
                         timestamp_s=timestamp_s,
-                        side=side,  # type: ignore[arg-type]
+                        side=eff_side,  # type: ignore[arg-type]
                         event_type=EventType.ITEM_REVEALED,
                         actor=actor_name,
                         item=i_entry.zh_hant,
                         detail=f"{actor_name or '?'} 觸發持有物：{i_entry.zh_hant}",
                         source=source,
                     ),
-                    dedup_window_key=f"item|{turn}|{side}|{actor_name or ''}|{i_entry.zh_hant}",
+                    dedup_window_key=f"item|{turn}|{eff_side}|{actor_name or ''}|{i_entry.zh_hant}",
                 )
 
         # Pattern 7: Critical hit (5 languages)
@@ -821,19 +1102,240 @@ class BattleTracker:
                     dedup_window_key=f"status|{turn}|{side}|{status_label}",
                 )
 
-        # Pattern 9: Stat changes
-        if any(k in raw for k in ("降低了", "提高了", "大幅降低", "大幅提高")):
-            direction = "降低" if "降低" in raw else "提高"
+        # Pattern 9: Stat changes + Flash Fire activation
+        if "火焰威力提高" in raw or "firepower rose" in raw.lower():
+            actor_name = self.session.opponent_active if side == "opponent" else self.session.player_active
+            m_ff = re.match(r"^(?:[對对]手的)?(.+?)的", raw)
+            if m_ff:
+                p_ent, _ = self.db.match_pokemon(m_ff.group(1))
+                if p_ent:
+                    side = self._reconcile_actor_side(p_ent.zh_hant, side, raw)
+                    actor_name = p_ent.zh_hant
+            if actor_name:
+                mon = self._ensure_pokemon(side, actor_name)
+                mon.ability = "引火"
+                if "flash_fire" not in mon.volatile_effects:
+                    mon.volatile_effects.append("flash_fire")
+            return self._add_event(
+                OperationEvent(
+                    turn=turn,
+                    timestamp_s=timestamp_s,
+                    side=side,  # type: ignore[arg-type]
+                    event_type=EventType.ABILITY_REVEALED,
+                    actor=actor_name,
+                    ability="引火",
+                    detail=f"{actor_name or '?'} 引火發動（火系威力 1.5x）",
+                    source=source,
+                ),
+                dedup_window_key=f"ff|{turn}|{side}|{actor_name or ''}",
+            )
+
+        if any(k in raw for k in ("降低了", "提高了", "大幅降低", "大幅提高", "劇烈降低", "剧烈提高", "降低了！", "提高了！")) or re.search(
+            r"\b(?:fell|rose|harshly fell|sharply rose)\b", raw, flags=re.IGNORECASE
+        ):
+            is_drop = any(k in raw for k in ("降低", "fell"))
+            mag = 3 if any(k in raw for k in ("劇烈", "剧烈", "drastically", "severely")) else (
+                2 if any(k in raw for k in ("大幅", "harshly", "sharply")) else 1
+            )
+            delta = -mag if is_drop else mag
+            direction = "降低" if is_drop else "提高"
+
+            stat_hits: list[str] = []
+            for kws, skey in (
+                (("特攻", "sp. atk", "とくこう", "특수공격"), "spa"),
+                (("特防", "sp. def", "とくぼう", "특수방어"), "spd"),
+                (("攻擊", "攻击", "attack", "こうげき", "공격"), "atk"),
+                (("防禦", "防御", "defense", "ぼうぎょ", "방어"), "def"),
+                (("速度", "speed", "すばやさ", "스피드"), "spe"),
+            ):
+                if any(kw in raw.lower() or kw in raw for kw in kws):
+                    stat_hits.append(skey)
+            if not stat_hits and ("防、" in raw or "防，" in raw):
+                stat_hits = ["def", "spd"]
+            elif not stat_hits and re.search(r"的\s*防\s*[降提]", raw):
+                stat_hits = ["def"]
+
+            actor_name = None
+            m_st_actor = re.match(r"^(?:[對对]手的|The opposing\s+)?(.+?)(?:的|'s)", raw, flags=re.IGNORECASE)
+            if m_st_actor:
+                p_ent, _ = self.db.match_pokemon(m_st_actor.group(1))
+                if p_ent:
+                    side = self._reconcile_actor_side(p_ent.zh_hant, side, raw)
+                    actor_name = p_ent.zh_hant
+            if actor_name is None:
+                actor_name = self.session.opponent_active if side == "opponent" else self.session.player_active
+
+            if actor_name and stat_hits:
+                mon = self._ensure_pokemon(side, actor_name)
+                eff_delta = delta * 2 if mon.ability == "單純" else delta
+                for sk in stat_hits:
+                    cur = mon.stat_stages.get(sk, 0)
+                    mon.stat_stages[sk] = max(-6, min(6, cur + eff_delta))
+
             return self._add_event(
                 OperationEvent(
                     turn=turn,
                     timestamp_s=timestamp_s,
                     side=side,  # type: ignore[arg-type]
                     event_type=EventType.STAT_CHANGE,
+                    actor=actor_name,
                     detail=raw,
                     source=source,
                 ),
-                dedup_window_key=f"stat|{turn}|{side}|{direction}",
+                dedup_window_key=f"stat|{turn}|{side}|{actor_name or ''}|{','.join(stat_hits)}|{direction}",
+            )
+
+        # Pattern 10: Ability activation (Intimidate, weather/terrain setters, etc.)
+        ability_map = {
+            "威嚇": ("威嚇", "intimidate"),
+            "威吓": ("威嚇", "intimidate"),
+            "intimidate": ("威嚇", "intimidate"),
+            "揚沙": ("揚沙", "sand"),
+            "扬沙": ("揚沙", "sand"),
+            "sand stream": ("揚沙", "sand"),
+            "日照": ("日照", "sun"),
+            "drought": ("日照", "sun"),
+            "降雨": ("降雨", "rain"),
+            "drizzle": ("降雨", "rain"),
+            "降雪": ("降雪", "snow"),
+            "snow warning": ("降雪", "snow"),
+            "青草製造者": ("青草製造者", "grassy"),
+            "青草制造者": ("青草製造者", "grassy"),
+            "grassy surge": ("青草製造者", "grassy"),
+            "電氣製造者": ("電氣製造者", "electric"),
+            "电气制造者": ("電氣製造者", "electric"),
+            "electric surge": ("電氣製造者", "electric"),
+            "精神製造者": ("精神製造者", "psychic"),
+            "精神制造者": ("精神製造者", "psychic"),
+            "psychic surge": ("精神製造者", "psychic"),
+            "薄霧製造者": ("薄霧製造者", "misty"),
+            "薄雾制造者": ("薄霧製造者", "misty"),
+            "misty surge": ("薄霧製造者", "misty"),
+        }
+        matched_ab = None
+        low_raw = raw.lower()
+        for kw, ab_info in ability_map.items():
+            if kw in raw or kw in low_raw:
+                matched_ab = ab_info
+                break
+        if matched_ab or "特性" in tag:
+            ab_zh = matched_ab[0] if matched_ab else None
+            ab_eff = matched_ab[1] if matched_ab else None
+            actor_name = None
+            m_ab_actor = re.match(r"^(?:[對对]手的|The opposing\s+)?(.+?)(?:的|發動|发动|'s)", raw, flags=re.IGNORECASE)
+            if m_ab_actor:
+                p_ent, _ = self.db.match_pokemon(m_ab_actor.group(1))
+                if p_ent:
+                    side = self._reconcile_actor_side(p_ent.zh_hant, side, raw)
+                    actor_name = p_ent.zh_hant
+            if not ab_zh:
+                for cand_ab in ("威嚇", "揚沙", "青草製造者", "引火", "輕裝", "飄浮", "濕潤之聲", "中毒激升", "毅力"):
+                    if cand_ab in norm:
+                        ab_zh = cand_ab
+                        break
+            if actor_name and ab_zh:
+                mon = self._ensure_pokemon(side, actor_name)
+                mon.ability = ab_zh
+            if ab_eff == "intimidate":
+                opp_side = "opponent" if side == "player" else "player"
+                opp_team = self.session.opponent_team if opp_side == "opponent" else self.session.player_team
+                opp_acts = self.session.opponent_actives if opp_side == "opponent" else self.session.player_actives
+                for aname in opp_acts:
+                    if aname in opp_team:
+                        tmon = opp_team[aname]
+                        d = -2 if tmon.ability == "單純" else -1
+                        tmon.stat_stages["atk"] = max(-6, min(6, tmon.stat_stages.get("atk", 0) + d))
+            elif ab_eff in ("sun", "rain", "sand", "snow"):
+                self.session.field.weather = {"sun": "大晴天", "rain": "下雨", "sand": "沙暴", "snow": "下雪"}[ab_eff]
+            elif ab_eff in ("grassy", "electric", "psychic", "misty"):
+                self.session.field.terrain = {
+                    "grassy": "青草場地", "electric": "電氣場地", "psychic": "精神場地", "misty": "薄霧場地"
+                }[ab_eff]
+            if ab_zh:
+                return self._add_event(
+                    OperationEvent(
+                        turn=turn,
+                        timestamp_s=timestamp_s,
+                        side=side,  # type: ignore[arg-type]
+                        event_type=EventType.ABILITY_REVEALED,
+                        actor=actor_name,
+                        ability=ab_zh,
+                        detail=f"{actor_name or '?'} 特性：{ab_zh}",
+                        source=source,
+                    ),
+                    dedup_window_key=f"ability|{turn}|{side}|{actor_name or ''}|{ab_zh}",
+                )
+
+        # Pattern 11: Field / Weather / Terrain / Tailwind / Trick Room / Screens
+        field_changed = False
+        is_end_msg = any(k in raw for k in ("恢復了正常", "恢复了正常", "消失了", "平息了", "停了", "減弱了", "减弱了", "結束了", "结束了", "ended", "wore off", "subsided"))
+        if any(k in raw for k in ("大晴天", "陽光變強", "阳光变强", "sunlight turned harsh")):
+            self.session.field.weather = None if is_end_msg else "大晴天"
+            field_changed = True
+        elif any(k in raw for k in ("開始下雨", "开始下雨", "雨停了", "started to rain")):
+            self.session.field.weather = None if is_end_msg else "下雨"
+            field_changed = True
+        elif any(k in raw for k in ("颳起了沙暴", "刮起了沙暴", "沙暴平息", "sandstorm kicked up")):
+            self.session.field.weather = None if is_end_msg else "沙暴"
+            field_changed = True
+        elif any(k in raw for k in ("開始下雪", "开始下雪", "雪停了", "started to snow")):
+            self.session.field.weather = None if is_end_msg else "下雪"
+            field_changed = True
+        elif any(k in raw for k in ("青草場地", "青草场地", "grassy terrain")):
+            self.session.field.terrain = None if is_end_msg else "青草場地"
+            field_changed = True
+        elif any(k in raw for k in ("電氣場地", "电气场地", "electric terrain")):
+            self.session.field.terrain = None if is_end_msg else "電氣場地"
+            field_changed = True
+        elif any(k in raw for k in ("精神場地", "精神场地", "psychic terrain")):
+            self.session.field.terrain = None if is_end_msg else "精神場地"
+            field_changed = True
+        elif any(k in raw for k in ("薄霧場地", "薄雾场地", "misty terrain")):
+            self.session.field.terrain = None if is_end_msg else "薄霧場地"
+            field_changed = True
+        elif any(k in raw for k in ("戲法空間", "戏法空间", "trick room")):
+            self.session.field.trick_room = not is_end_msg
+            field_changed = True
+        elif any(k in raw for k in ("順風", "顺风", "tailwind")):
+            is_opp_f = side == "opponent" or any(k in raw for k in ("對手", "对手", "opposing"))
+            if is_opp_f:
+                self.session.field.opponent_tailwind = not is_end_msg
+            else:
+                self.session.field.player_tailwind = not is_end_msg
+            field_changed = True
+        elif any(k in raw for k in ("極光幕", "极光幕", "aurora veil")):
+            is_opp_f = side == "opponent" or any(k in raw for k in ("對手", "对手", "opposing"))
+            if is_opp_f:
+                self.session.field.opponent_aurora_veil = not is_end_msg
+            else:
+                self.session.field.player_aurora_veil = not is_end_msg
+            field_changed = True
+        elif any(k in raw for k in ("反射壁", "reflect")):
+            is_opp_f = side == "opponent" or any(k in raw for k in ("對手", "对手", "opposing"))
+            if is_opp_f:
+                self.session.field.opponent_reflect = not is_end_msg
+            else:
+                self.session.field.player_reflect = not is_end_msg
+            field_changed = True
+        elif any(k in raw for k in ("光牆", "光墙", "light screen")):
+            is_opp_f = side == "opponent" or any(k in raw for k in ("對手", "对手", "opposing"))
+            if is_opp_f:
+                self.session.field.opponent_light_screen = not is_end_msg
+            else:
+                self.session.field.player_light_screen = not is_end_msg
+            field_changed = True
+
+        if field_changed:
+            return self._add_event(
+                OperationEvent(
+                    turn=turn,
+                    timestamp_s=timestamp_s,
+                    side="neutral",
+                    event_type=EventType.NOTE,
+                    detail=f"場地變化：{raw}",
+                    source=source,
+                ),
+                dedup_window_key=f"field|{turn}|{normalize_ocr_text(raw)[:16]}",
             )
 
         return False

@@ -10,6 +10,7 @@ import httpx
 from mcp.server.mcpserver import MCPServer
 
 from poke_helper.assistant.advisor import BattleAdvisor
+from poke_helper.assistant.battle_mechanics import resolve_mega_evolution, resolve_speed_modifiers
 from poke_helper.assistant.damage_calc import calculate_damage, reverse_infer_offense
 from poke_helper.assistant.meta_stats import MetaStatsStore
 from poke_helper.assistant.pokedex_data import PokedexDB, get_pokedex_db
@@ -203,10 +204,21 @@ def _find_live_pokemon_specs(
     canonical_name: str,
     sess: BattleSession,
     active_team: Any,
+    db: PokedexDB,
     prefer_side: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve known item, status, HP%, and exact Lv50 stats from live BattleSession & UserTeam."""
-    out: dict[str, Any] = {"exact_stats": {}, "item": None, "status": None, "hp_pct": None, "side": None}
+    """Resolve known item, ability, status, stages, HP%, and exact Lv50 stats (including Mega Stone forms)."""
+    out: dict[str, Any] = {
+        "exact_stats": {},
+        "item": None,
+        "ability": None,
+        "status": None,
+        "hp_pct": None,
+        "side": None,
+        "stat_stages": {},
+        "item_consumed": False,
+        "volatile_effects": [],
+    }
     sources = (
         [(canonical_name, "player", sess.player_team), (canonical_name, "opponent", sess.opponent_team)]
         if prefer_side != "opponent"
@@ -218,8 +230,12 @@ def _find_live_pokemon_specs(
             out["side"] = side_label
             out["exact_stats"] = dict(mon.exact_stats)
             out["item"] = mon.item
+            out["ability"] = mon.ability
             out["status"] = mon.status
             out["hp_pct"] = mon.hp_pct
+            out["stat_stages"] = dict(mon.stat_stages)
+            out["item_consumed"] = mon.item_consumed
+            out["volatile_effects"] = list(mon.volatile_effects)
             if mon.hp_max and "hp" not in out["exact_stats"]:
                 out["exact_stats"]["hp"] = mon.hp_max
             return out
@@ -229,7 +245,45 @@ def _find_live_pokemon_specs(
                 out["side"] = "player"
                 out["exact_stats"] = member.stats.to_plain_dict()
                 out["item"] = member.item
+                out["ability"] = member.ability
                 return out
+
+    # Support querying Mega form directly (e.g. "超級烈咬陸鯊Z") when base species is in player's team/session
+    target_ent = db.pokemon_by_name.get(canonical_name)
+    if target_ent and target_ent.form_id > 0 and prefer_side != "opponent":
+        for mon in sess.player_team.values():
+            b_ent = db.pokemon_by_name.get(mon.name)
+            m_info = resolve_mega_evolution(
+                b_ent, mon.item, mon.sp_spread, mon.nature, db, fallback_base_stats=mon.exact_stats
+            )
+            if m_info and m_info["name"] == canonical_name:
+                out["side"] = "player"
+                out["exact_stats"] = dict(m_info["exact_stats"])
+                out["item"] = None
+                out["ability"] = mon.ability
+                out["status"] = mon.status
+                out["hp_pct"] = mon.hp_pct
+                out["stat_stages"] = dict(mon.stat_stages)
+                out["volatile_effects"] = list(mon.volatile_effects)
+                return out
+        if active_team:
+            for member in active_team.members:
+                b_ent = db.pokemon_by_name.get(member.species)
+                plain_stats = member.stats.to_plain_dict()
+                m_info = resolve_mega_evolution(
+                    b_ent,
+                    member.item,
+                    member.sp_spread.to_plain_dict(),
+                    member.nature,
+                    db,
+                    fallback_base_stats=plain_stats,
+                )
+                if m_info and m_info["name"] == canonical_name:
+                    out["side"] = "player"
+                    out["exact_stats"] = dict(m_info["exact_stats"])
+                    out["item"] = None
+                    out["ability"] = member.ability
+                    return out
     return out
 
 
@@ -255,31 +309,63 @@ def tool_compare_speeds(
         return {"error": f"Unable to match Pokémon: {player_pokemon} vs {opponent_pokemon}"}
     sess, _ = _load_live_session_and_advice(c, lang=lang)
     active_team = c.team_store.get_active_team()
-    p_live = _find_live_pokemon_specs(p_ent.zh_hant, sess, active_team, prefer_side="player")
-    o_live = _find_live_pokemon_specs(o_ent.zh_hant, sess, active_team, prefer_side="opponent")
+    p_live = _find_live_pokemon_specs(p_ent.zh_hant, sess, active_team, c.db, prefer_side="player")
+    o_live = _find_live_pokemon_specs(o_ent.zh_hant, sess, active_team, c.db, prefer_side="opponent")
 
     exact_spe = player_exact_speed if player_exact_speed is not None else p_live["exact_stats"].get("spe")
-    p_scarf = player_choice_scarf if player_choice_scarf is not None else (p_live["item"] == "講究圍巾")
+    eff_p_stage = player_stage if player_stage != 0 else p_live["stat_stages"].get("spe", 0)
+    eff_o_stage = opponent_stage if opponent_stage != 0 else o_live["stat_stages"].get("spe", 0)
     p_tw = player_tailwind if player_tailwind is not None else sess.field.player_tailwind
     o_tw = opponent_tailwind if opponent_tailwind is not None else sess.field.opponent_tailwind
     p_par = player_paralyzed if player_paralyzed is not None else (p_live["status"] == "麻痺")
     o_par = opponent_paralyzed if opponent_paralyzed is not None else (o_live["status"] == "麻痺")
     tr = trick_room if trick_room is not None else sess.field.trick_room
 
+    p_item_for_mod = "講究圍巾" if player_choice_scarf is True else (None if player_choice_scarf is False else p_live["item"])
+    p_mod = resolve_speed_modifiers(
+        item=p_item_for_mod,
+        ability=p_live["ability"],
+        status="麻痺" if p_par else p_live["status"],
+        weather=sess.field.weather,
+        terrain=sess.field.terrain,
+        stage=eff_p_stage,
+        tailwind=p_tw,
+        item_consumed=p_live["item_consumed"],
+        volatile_effects=p_live["volatile_effects"],
+    )
+    o_mod = resolve_speed_modifiers(
+        item=o_live["item"],
+        ability=o_live["ability"],
+        status="麻痺" if o_par else o_live["status"],
+        weather=sess.field.weather,
+        terrain=sess.field.terrain,
+        stage=eff_o_stage,
+        tailwind=o_tw,
+        item_consumed=o_live["item_consumed"],
+        volatile_effects=o_live["volatile_effects"],
+    )
+
     cmp = compare_speed_tiers(
         player_name=p_ent.label(lang),
         player_base_spe=p_ent.base_stats["spe"],
         opp_name=o_ent.label(lang),
         opp_base_spe=o_ent.base_stats["spe"],
-        player_stage=player_stage,
-        opp_stage=opponent_stage,
+        player_stage=eff_p_stage,
+        opp_stage=eff_o_stage,
         player_tailwind=p_tw,
         opp_tailwind=o_tw,
         player_paralyzed=p_par,
         opp_paralyzed=o_par,
         trick_room=tr,
         player_exact_speed=exact_spe,
-        player_choice_scarf=p_scarf,
+        player_item_speed_mult=p_mod["item_mult"],
+        opp_item_speed_mult=o_mod["item_mult"],
+        player_ability_speed_mult=p_mod["ability_mult"],
+        opp_ability_speed_mult=o_mod["ability_mult"],
+        player_ignore_paralysis=p_mod["ignore_paralysis_drop"],
+        opp_ignore_paralysis=o_mod["ignore_paralysis_drop"],
+        player_modifiers=p_mod["labels"],
+        opp_modifiers=o_mod["labels"],
     )
     return cmp.to_dict()
 
@@ -303,7 +389,7 @@ def tool_calculate_damage(
     defender_stage: int = 0,
     weather: str | None = None,
     terrain: str | None = None,
-    has_screen: bool = False,
+    has_screen: bool | None = None,
     is_burned: bool | None = None,
     item_mult: float | None = None,
     is_crit: bool = False,
@@ -330,8 +416,21 @@ def tool_calculate_damage(
     eff_def_stat = defender_def_override
     eff_item_mult = item_mult if item_mult is not None else 1.0
     eff_burned = bool(is_burned) if is_burned is not None else False
-    eff_av = False
+    eff_has_screen = bool(has_screen) if has_screen is not None else False
+    eff_atk_stage = attacker_stage
+    eff_def_stage = defender_stage
     eff_cur_pct = defender_current_hp_pct
+
+    atk_item = None
+    def_item = None
+    atk_ab = None
+    def_ab = None
+    atk_status = None
+    def_status = None
+    atk_consumed = False
+    def_consumed = False
+    atk_vol: list[str] = []
+    def_vol: list[str] = []
 
     if use_live_context:
         sess, _ = _load_live_session_and_advice(c, lang=lang)
@@ -344,8 +443,8 @@ def tool_calculate_damage(
         if eff_terrain is None:
             eff_terrain = sess.field.terrain
 
-        atk_live = _find_live_pokemon_specs(a_ent.zh_hant, sess, active_team)
-        def_live = _find_live_pokemon_specs(d_ent.zh_hant, sess, active_team)
+        atk_live = _find_live_pokemon_specs(a_ent.zh_hant, sess, active_team, c.db)
+        def_live = _find_live_pokemon_specs(d_ent.zh_hant, sess, active_team, c.db)
 
         if eff_atk_stat is None and attacker_sp is None:
             eff_atk_stat = atk_live["exact_stats"].get(off_k)
@@ -353,23 +452,44 @@ def tool_calculate_damage(
             eff_def_hp = def_live["exact_stats"].get("hp")
         if eff_def_stat is None and defender_def_sp is None:
             eff_def_stat = def_live["exact_stats"].get(def_k)
+        if attacker_stage == 0:
+            eff_atk_stage = atk_live["stat_stages"].get(off_k, 0)
+        if defender_stage == 0:
+            eff_def_stage = def_live["stat_stages"].get(def_k, 0)
         if is_burned is None and atk_live["status"] == "灼傷":
             eff_burned = True
-        if item_mult is None and atk_live["item"]:
-            ait = atk_live["item"]
-            if ait == "生命寶珠":
-                eff_item_mult = 1.3
-            elif (ait == "講究頭帶" and m_ent.category == "physical") or (ait == "講究眼鏡" and m_ent.category == "special"):
-                eff_item_mult = 1.5
-            elif _TYPE_BOOST_ITEMS.get(ait) == m_ent.type:
-                eff_item_mult = 1.2
-        if def_live["item"] == "突擊背心":
-            eff_av = True
+
+        atk_item = None if item_mult is not None else atk_live["item"]
+        def_item = def_live["item"]
+        atk_ab = atk_live["ability"]
+        def_ab = def_live["ability"]
+        atk_status = atk_live["status"]
+        def_status = def_live["status"]
+        atk_consumed = atk_live["item_consumed"]
+        def_consumed = def_live["item_consumed"]
+        atk_vol = atk_live["volatile_effects"]
+        def_vol = def_live["volatile_effects"]
+
+        if has_screen is None:
+            if def_live["side"] == "player":
+                eff_has_screen = (
+                    (sess.field.player_reflect or sess.field.player_aurora_veil)
+                    if m_ent.category == "physical"
+                    else (sess.field.player_light_screen or sess.field.player_aurora_veil)
+                )
+            elif def_live["side"] == "opponent":
+                eff_has_screen = (
+                    (sess.field.opponent_reflect or sess.field.opponent_aurora_veil)
+                    if m_ent.category == "physical"
+                    else (sess.field.opponent_light_screen or sess.field.opponent_aurora_veil)
+                )
+
         if eff_cur_pct is None and def_live["hp_pct"] is not None and def_live["hp_pct"] < 100.0:
             eff_cur_pct = def_live["hp_pct"]
 
     res = calculate_damage(
         move_name=m_ent.label(lang),
+        canonical_move_name=m_ent.zh_hant,
         move_type=m_ent.type,
         move_category=m_ent.category,
         move_power=m_ent.power,
@@ -388,18 +508,27 @@ def tool_calculate_damage(
         attacker_sp=attacker_sp,
         defender_hp_sp=defender_hp_sp,
         defender_def_sp=defender_def_sp,
-        attacker_stage=attacker_stage,
-        defender_stage=defender_stage,
+        attacker_stage=eff_atk_stage,
+        defender_stage=eff_def_stage,
         weather=eff_weather,
         terrain=eff_terrain,
-        has_screen=has_screen,
+        has_screen=eff_has_screen,
         battle_format=eff_battle_format,
-        defender_assault_vest=eff_av,
         defender_current_hp_pct=eff_cur_pct,
         item_mult=eff_item_mult,
         is_doubles_spread=eff_spread,
         is_crit=is_crit,
         is_burned=eff_burned,
+        attacker_item=atk_item,
+        defender_item=def_item,
+        attacker_ability=atk_ab,
+        defender_ability=def_ab,
+        attacker_status=atk_status,
+        defender_status=def_status,
+        attacker_item_consumed=atk_consumed,
+        defender_item_consumed=def_consumed,
+        attacker_volatiles=atk_vol,
+        defender_volatiles=def_vol,
     )
     out = res.to_dict()
     out["attacker"] = a_ent.label(lang)

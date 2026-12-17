@@ -11,7 +11,7 @@ from typing import Any
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
 from poke_helper.assistant.damage_calc import calculate_damage, reverse_infer_offense
@@ -20,8 +20,8 @@ from poke_helper.capture.meta_sync import sync_pdetail_from_device
 from poke_helper.config import get_settings, load_project_env
 from poke_helper.data.catalog_builder import build_structured_catalog, read_catalog_meta, save_catalog_game_version
 from poke_helper.pipeline import BattlePipeline
-from poke_helper.state.storage import export_session_markdown
-from poke_helper.state.team_store import UserTeam, parse_showdown_paste
+from poke_helper.state.storage import export_llm_trace_markdown, export_session_markdown
+from poke_helper.state.team_store import UserTeam, build_member_computed_profile, parse_showdown_paste
 from poke_helper.vision.hp_bar import estimate_hp_percent
 from poke_helper.vision.roi import RoiProfile, crop_norm, save_roi_profile
 from poke_helper.vision.team_ocr import parse_team_image
@@ -37,7 +37,7 @@ class StartCaptureRequest(BaseModel):
     mode: str = "adb"  # "adb" | "window" | "replay"
     serial: str | None = None
     size: str = "1600x720"
-    fps: float = 2.0
+    fps: float = 5.0
     replay_path: str | None = None
     enable_live_subtitle_ocr: bool = True
 
@@ -124,6 +124,9 @@ def create_app(
     @app.get("/api/status")
     async def get_status() -> dict[str, Any]:
         snap = pipeline.snapshot()
+        cur_settings = get_settings()
+        snap["default_capture_fps"] = cur_settings.capture_fps
+        snap["default_capture_size"] = cur_settings.capture_size
         try:
             snap["adb_devices"] = list_adb_devices()
         except Exception:
@@ -341,6 +344,12 @@ def create_app(
             res["image_data_url"] = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
         return res
 
+    def _serialize_team(team: UserTeam) -> dict[str, Any]:
+        data = team.model_dump(by_alias=True)
+        for m_obj, m_dict in zip(team.members, data.get("members") or []):
+            m_dict["computed"] = build_member_computed_profile(m_obj, pipeline.db, lang=pipeline.display_lang)
+        return data
+
     # ------------------------------------------------------------------
     # User Team Roster & 2-Page OCR Importer
     # ------------------------------------------------------------------
@@ -348,7 +357,7 @@ def create_app(
     async def list_teams() -> dict[str, Any]:
         return {
             "active_team_id": pipeline.team_store.active_team_id,
-            "teams": [t.model_dump(by_alias=True) for t in pipeline.team_store.list_teams()],
+            "teams": [_serialize_team(t) for t in pipeline.team_store.list_teams()],
         }
 
     @app.post("/api/teams")
@@ -360,7 +369,7 @@ def create_app(
             pipeline.bind_active_team()
         else:
             pipeline._notify()
-        return {"active_team_id": pipeline.team_store.active_team_id, "team": saved.model_dump(by_alias=True)}
+        return {"active_team_id": pipeline.team_store.active_team_id, "team": _serialize_team(saved)}
 
     @app.delete("/api/teams/{team_id}")
     async def delete_team(team_id: str) -> dict[str, Any]:
@@ -377,7 +386,7 @@ def create_app(
         except KeyError:
             raise HTTPException(status_code=404, detail="Team not found")
         pipeline.bind_active_team()
-        return {"active_team_id": pipeline.team_store.active_team_id, "team": team.model_dump(by_alias=True) if team else None}
+        return {"active_team_id": pipeline.team_store.active_team_id, "team": _serialize_team(team) if team else None}
 
     @app.post("/api/teams/import_paste")
     async def import_showdown_paste(req: ShowdownPasteRequest) -> dict[str, Any]:
@@ -386,7 +395,7 @@ def create_app(
         saved = pipeline.team_store.upsert_team(team, activate=req.activate)
         if pipeline.team_store.active_team_id == saved.team_id:
             pipeline.bind_active_team()
-        return {"active_team_id": pipeline.team_store.active_team_id, "team": saved.model_dump(by_alias=True)}
+        return {"active_team_id": pipeline.team_store.active_team_id, "team": _serialize_team(saved)}
 
     @app.post("/api/teams/ocr/upload")
     async def import_team_from_image(
@@ -418,7 +427,7 @@ def create_app(
         return {
             "page_type": page_type,
             "active_team_id": pipeline.team_store.active_team_id,
-            "team": saved.model_dump(by_alias=True),
+            "team": _serialize_team(saved),
         }
 
     @app.post("/api/teams/ocr/grab_adb")
@@ -450,7 +459,7 @@ def create_app(
         return {
             "page_type": page_type,
             "active_team_id": pipeline.team_store.active_team_id,
-            "team": saved.model_dump(by_alias=True),
+            "team": _serialize_team(saved),
         }
 
     # ------------------------------------------------------------------
@@ -469,6 +478,56 @@ def create_app(
     @app.post("/api/llm/advise")
     async def trigger_llm_advise() -> dict[str, Any]:
         return await asyncio.to_thread(pipeline.trigger_ai_advice_sync)
+
+    @app.get("/api/llm/traces")
+    async def list_llm_traces(
+        session_id: str | None = None,
+        status: str | None = None,
+        q: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        return pipeline.storage.list_llm_traces(
+            session_id=session_id or None,
+            status=status or None,
+            query=q or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @app.get("/api/llm/traces/{trace_id}")
+    async def get_llm_trace(trace_id: str) -> dict[str, Any]:
+        trace = pipeline.storage.get_llm_trace(trace_id)
+        if trace is None:
+            raise HTTPException(status_code=404, detail="LLM trace not found")
+        trace["frame_url"] = f"/api/llm/traces/{trace_id}/frame" if trace.get("has_frame") else None
+        return trace
+
+    @app.get("/api/llm/traces/{trace_id}/frame")
+    async def get_llm_trace_frame(trace_id: str) -> Response:
+        raw = pipeline.storage.get_llm_trace_frame(trace_id)
+        if raw is None:
+            raise HTTPException(status_code=404, detail="No captured frame for this trace")
+        return Response(content=raw, media_type="image/jpeg")
+
+    @app.get("/api/llm/traces/{trace_id}/markdown", response_class=PlainTextResponse)
+    async def get_llm_trace_markdown(trace_id: str) -> str:
+        trace = pipeline.storage.get_llm_trace(trace_id)
+        if trace is None:
+            raise HTTPException(status_code=404, detail="LLM trace not found")
+        return export_llm_trace_markdown(trace)
+
+    @app.delete("/api/llm/traces/{trace_id}")
+    async def delete_llm_trace(trace_id: str) -> dict[str, Any]:
+        ok = pipeline.storage.delete_llm_trace(trace_id)
+        if not ok:
+            raise HTTPException(status_code=404, detail="LLM trace not found")
+        return {"deleted": trace_id}
+
+    @app.delete("/api/llm/traces")
+    async def clear_llm_traces(session_id: str | None = None) -> dict[str, Any]:
+        deleted_count = pipeline.storage.clear_llm_traces(session_id=session_id or None)
+        return {"deleted_count": deleted_count, "session_id": session_id or None}
 
     @app.get("/api/mcp/info")
     async def get_mcp_info() -> dict[str, Any]:

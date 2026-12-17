@@ -6,20 +6,29 @@ pokemon:
     form_id: 2
     zh_hant: 超級烈咬陸鯊Z
     zh_hans: 超级烈咬陆鲨Z
-    en: Garchomp-Mega-Z
+    en: Mega Garchomp Z
     ja: メガガブリアスZ
     ko: 메가한카리아스Z
-    types: ["龍", "地面"]
-    base_stats: {hp: 108, atk: 150, def: 105, spa: 130, spd: 95, spe: 112}
-  - dex_id: 768
-    form_id: 1
-    zh_hant: 超級具甲武者
-    zh_hans: 超级具甲武者
-    en: Golisopod-Mega
-    ja: メガグソクムシャ
-    ko: 메가갑주무사
-    types: ["蟲", "水"]
-    base_stats: {hp: 75, atk: 150, def: 165, spa: 70, spd: 115, spe: 55}
+    types: ["龍"]
+    base_stats: {hp: 108, atk: 130, def: 85, spa: 141, spd: 85, spe: 151}
+  - dex_id: 359
+    form_id: 2
+    zh_hant: 超級阿勃梭魯Z
+    zh_hans: 超级阿勃梭鲁Z
+    en: Mega Absol Z
+    ja: メガアブソルZ
+    ko: 메가앱솔Z
+    types: ["惡", "幽靈"]
+    base_stats: {hp: 65, atk: 154, def: 60, spa: 75, spd: 60, spe: 151}
+  - dex_id: 448
+    form_id: 2
+    zh_hant: 超級路卡利歐Z
+    zh_hans: 超级路卡利欧Z
+    en: Mega Lucario Z
+    ja: メガルカリオZ
+    ko: 메가루카리오Z
+    types: ["格鬥", "鋼"]
+    base_stats: {hp: 70, atk: 100, def: 70, spa: 164, spd: 70, spe: 151}
 
 moves: []
 

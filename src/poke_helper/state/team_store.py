@@ -6,7 +6,7 @@ import json
 import re
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -105,6 +105,17 @@ def recompute_stats_from_sp(build: UserPokemonBuild, db: PokedexDB | None = None
                     mult = 0.9
             build.stats.set(k, calc_champions_stat(base, sp_val, mult))
     return build
+
+
+def build_member_computed_profile(
+    member: UserPokemonBuild,
+    db: PokedexDB | None = None,
+    lang: str = "zh-Hant",
+) -> dict[str, Any]:
+    """Pre-compute Mega/Mega-Z stats, conditional speed scenarios & item/ability highlights."""
+    from poke_helper.assistant.battle_mechanics import precompute_member_scenarios
+
+    return precompute_member_scenarios(member, db or get_pokedex_db(), lang=lang)
 
 
 def canonicalize_team(team: UserTeam, db: PokedexDB | None = None) -> UserTeam:

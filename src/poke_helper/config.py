@@ -125,7 +125,7 @@ def get_settings() -> AppSettings:
         lang=lang,
         adb_serial=env_optional_str("POKE_HELPER_ADB_SERIAL"),
         capture_size=env_str("POKE_HELPER_CAPTURE_SIZE", "1600x720"),
-        capture_fps=env_float("POKE_HELPER_CAPTURE_FPS", 2.0),
+        capture_fps=env_float("POKE_HELPER_CAPTURE_FPS", 5.0),
         db_path=env_str("POKE_HELPER_DB_PATH", "data/battles.db"),
         meta_dir=env_str("POKE_HELPER_META_DIR", "data/meta_cache"),
         teams_path=env_str("POKE_HELPER_TEAMS_PATH", "data/teams.json"),
