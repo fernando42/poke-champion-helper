@@ -45,6 +45,9 @@ class BattleTracker:
         self.team_store = team_store
         self.bound_team_id: str | None = None
         self.session = BattleSession(session_id=session_id or uuid.uuid4().hex[:12])
+        self._format_source: str = "default"  # "default" | "team" | "visual_strong"
+        self._had_command_select: bool = False
+        self.just_ended: bool = False
         self._last_subtitle_norm: str = ""
         self._last_subtitle_ts: float = -999.0
         self._recent_event_keys: set[str] = set()
@@ -53,9 +56,12 @@ class BattleTracker:
         self._turn_move_counts: dict[int, int] = {}
         self._turn_normal_priority_order: dict[int, list[tuple[str, str, str]]] = {}
 
-    def apply_user_team(self, team: UserTeam) -> None:
+    def apply_user_team(self, team: UserTeam, override_format: bool = True) -> None:
         """Bind a user-configured UserTeam onto player_team, injecting exact Lv50 stats, nature, ability, item, and 4 moves."""
         self.bound_team_id = team.team_id
+        if override_format and team.format in ("singles", "doubles"):
+            self.session.format = team.format
+            self._format_source = "team"
         for member in team.members:
             mon = self._ensure_pokemon("player", member.species)
             if member.item:
@@ -82,6 +88,9 @@ class BattleTracker:
     def reset(self, session_id: str | None = None) -> BattleSession:
         self.session = BattleSession(session_id=session_id or uuid.uuid4().hex[:12])
         self.bound_team_id = None
+        self._format_source = "default"
+        self._had_command_select = False
+        self.just_ended = False
         self._last_subtitle_norm = ""
         self._last_subtitle_ts = -999.0
         self._recent_event_keys.clear()
@@ -95,8 +104,60 @@ class BattleTracker:
                 self.apply_user_team(active)
         return self.session
 
-    def finish(self) -> BattleSession:
+    def has_battle_progressed(self) -> bool:
+        """Return True once real in-battle activity (commands, opponent seen, or combat events) has happened."""
+        if self._had_command_select or bool(self.session.opponent_team):
+            return True
+        return any(
+            ev.event_type
+            in (
+                EventType.MOVE_USED,
+                EventType.HP_CHANGE,
+                EventType.FAINT,
+                EventType.SWITCH_IN,
+                EventType.MEGA_EVOLVE,
+            )
+            for ev in self.session.events
+        )
+
+    def _distinct_fainted_count(self, side: str) -> int:
+        team = self.session.player_team if side == "player" else self.session.opponent_team
+        keys: set[tuple[str, int | str]] = set()
+        for mon in team.values():
+            if not mon.is_fainted:
+                continue
+            keys.add(("dex", mon.dex_id) if mon.dex_id is not None else ("name", mon.name))
+        return len(keys)
+
+    def _mark_battle_ended(self, reason: str, timestamp_s: float) -> None:
+        if self.session.ended_at is not None:
+            return
         self.session.ended_at = datetime.now(timezone.utc).isoformat()
+        self.session.phase = "ended"
+        self.just_ended = True
+        reason_labels = {
+            "result_split_screen": "對局結束（偵測到勝負結算畫面）",
+            "end_subtitle": "對局結束（偵測到勝負 / 投降字幕）",
+            "rank_result_or_lobby": "對局結束（偵測到段位結算 / 返回大廳）",
+            "opponent_all_fainted": "對局結束（對手參戰寶可夢全數倒下）",
+            "player_all_fainted": "對局結束（我方參戰寶可夢全數倒下）",
+        }
+        self._add_event(
+            OperationEvent(
+                turn=self.session.turn,
+                timestamp_s=timestamp_s,
+                side="neutral",
+                event_type=EventType.BATTLE_END,
+                detail=reason_labels.get(reason, f"對局結束（{reason}）"),
+                source=EventSource.LIVE,
+            ),
+            dedup_window_key=f"battle_end|{self.session.session_id}",
+        )
+
+    def finish(self) -> BattleSession:
+        if self.session.ended_at is None:
+            self.session.ended_at = datetime.now(timezone.utc).isoformat()
+        self.session.phase = "ended"
         return self.session
 
     def _ensure_pokemon(self, side: str, name: str) -> PokemonBattleState:
@@ -209,10 +270,24 @@ class BattleTracker:
     def ingest(self, obs: FrameObservation) -> list[OperationEvent]:
         """Process one FrameObservation and return newly recorded OperationEvents."""
         before_count = len(self.session.events)
+        self.just_ended = False
 
-        # 0. Auto-detect battle format ("singles" vs "doubles") and field status banner
+        # Once a battle is ended, ignore lingering post-match animations (only accept history sync if opened)
+        if self.session.ended_at is not None:
+            if obs.history_new_entries:
+                self.reconcile_from_history(obs.history_new_entries, timestamp_s=obs.timestamp_s)
+            return self.session.events[before_count:]
+
+        # 0. Auto-detect battle format ("singles" vs "doubles") with team-vs-visual priority
         if obs.detected_format in ("singles", "doubles"):
-            self.session.format = obs.detected_format
+            conf = getattr(obs, "detected_format_confidence", "strong")
+            if conf == "strong":
+                self.session.format = obs.detected_format
+                self._format_source = "visual_strong"
+            elif conf == "weak" and self._format_source == "default":
+                if not (self.session.format == "doubles" and obs.detected_format == "singles"):
+                    self.session.format = obs.detected_format
+
         if obs.field_banner_text:
             self._update_field_banner(obs.field_banner_text)
 
@@ -225,9 +300,13 @@ class BattleTracker:
                     mon.item = item_name
                 names.append(mon.name)
             if self.team_store:
-                matched_team = self.team_store.find_matching_team(names, battle_format=self.session.format)
+                current_team = self.team_store.get_team(self.bound_team_id)
+                if current_team and len({m.species for m in current_team.members} & set(names)) >= min(3, len(names)):
+                    matched_team = current_team
+                else:
+                    matched_team = self.team_store.find_matching_team(names, battle_format=self.session.format)
                 if matched_team:
-                    self.apply_user_team(matched_team)
+                    self.apply_user_team(matched_team, override_format=(self._format_source != "visual_strong"))
             self._add_event(
                 OperationEvent(
                     turn=0,
@@ -247,6 +326,7 @@ class BattleTracker:
         if obs.scene == SceneType.TEAM_PREVIEW:
             self.session.phase = "preview"
         elif obs.scene == SceneType.COMMAND_SELECT:
+            self._had_command_select = True
             if not self._in_command_select and self._had_move_execution_since_command:
                 self.session.turn += 1
                 self._had_move_execution_since_command = False
@@ -403,6 +483,18 @@ class BattleTracker:
         # 5. In-Battle History Modal Ground-Truth Reconciliation
         if obs.history_new_entries:
             self.reconcile_from_history(obs.history_new_entries, timestamp_s=obs.timestamp_s)
+
+        # 6. End-of-battle detection (visual result screen / subtitle OR all-fainted rule)
+        if self.session.ended_at is None and self.has_battle_progressed():
+            end_sig = getattr(obs, "battle_ended_signal", None)
+            if end_sig:
+                self._mark_battle_ended(end_sig, obs.timestamp_s)
+            else:
+                bring_limit = 4 if self.session.format == "doubles" else 3
+                if self._distinct_fainted_count("opponent") >= bring_limit:
+                    self._mark_battle_ended("opponent_all_fainted", obs.timestamp_s)
+                elif self._distinct_fainted_count("player") >= bring_limit:
+                    self._mark_battle_ended("player_all_fainted", obs.timestamp_s)
 
         return self.session.events[before_count:]
 

@@ -188,33 +188,56 @@ def build_tactical_context(
                     defender_base_hp=o_ent.base_stats["hp"],
                     defender_base_defense=o_ent.base_stats[def_k],
                     attacker_stat_override=pm.exact_stats.get(stat_k),
+                    weather=session.field.weather,
+                    terrain=session.field.terrain,
+                    battle_format=session.format,
+                    defender_assault_vest=(om.item == "突擊背心"),
+                    defender_current_hp_pct=om.hp_pct,
                     item_mult=mv_item_mult,
                     is_doubles_spread=is_spread,
                     is_burned=(pm.status == "灼傷"),
                 )
-                damage_matrix.append(
-                    {
-                        "attacker": p_ent.label(lang),
-                        "move": dmg.move_name,
-                        "target": o_ent.label(lang),
-                        "target_hp_pct": om.hp_pct,
-                        "pct_range": f"{dmg.min_pct}%-{dmg.max_pct}%",
-                        "effectiveness": dmg.effectiveness,
-                        "ko_summary": dmg.ko_summary,
-                        "is_spread_0_75x": is_spread,
-                    }
-                )
+                entry: dict[str, Any] = {
+                    "attacker": p_ent.label(lang),
+                    "move": dmg.move_name,
+                    "target": o_ent.label(lang),
+                    "target_hp_pct": om.hp_pct,
+                    "pct_range": f"{dmg.min_pct}%-{dmg.max_pct}%",
+                    "effectiveness": dmg.effectiveness,
+                    "ko_summary": dmg.ko_summary,
+                    "is_spread_0_75x": is_spread,
+                }
+                if dmg.ko_at_current_hp:
+                    entry["ko_at_current_hp"] = dmg.ko_at_current_hp
+                damage_matrix.append(entry)
+
+    effective_format = session.format
+    if not session.events and not session.opponent_team and active_team and active_team.format in ("singles", "doubles"):
+        effective_format = active_team.format
+    format_label = (
+        "雙打對戰 (Doubles 4v4, 場上 2v2)"
+        if effective_format == "doubles"
+        else "單打對戰 (Singles 3v3, 場上 1v1)"
+    )
 
     return {
         "lang": lang,
         "battle": {
             "session_id": session.session_id,
-            "format": session.format,
+            "format": effective_format,
+            "format_label": format_label,
+            "bring_count": 4 if effective_format == "doubles" else 3,
             "turn": session.turn,
             "phase": session.phase,
+            "ended": session.ended_at is not None,
             "selecting_pokemon": db.pokemon_label(session.selecting_pokemon, lang) if session.selecting_pokemon else None,
             "field": session.field.model_dump(),
         },
+        "active_team": (
+            {"team_id": active_team.team_id, "name": active_team.name, "format": active_team.format}
+            if active_team
+            else None
+        ),
         "team_strategy_notes": active_team.notes if active_team else "",
         "my_active": my_active,
         "my_bench": my_bench,

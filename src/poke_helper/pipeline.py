@@ -52,6 +52,7 @@ class BattlePipeline:
         active_team = self.team_store.get_active_team()
         if active_team:
             self.tracker.apply_user_team(active_team)
+        self.parser.format_hint = self.tracker.session.format
 
         self._lock = threading.RLock()
         self._source: FrameSource | None = None
@@ -104,8 +105,13 @@ class BattlePipeline:
     def bind_active_team(self) -> None:
         with self._lock:
             active = self.team_store.get_active_team()
-            if active:
+            if not self.tracker.has_battle_progressed() or self.tracker.session.ended_at is not None:
+                self.tracker.reset()
+                self._latest_ai_advice = None
+                self._last_ai_trigger_key = ""
+            elif active:
                 self.tracker.apply_user_team(active)
+            self.parser.format_hint = self.tracker.session.format
         self._notify()
 
     def trigger_ai_advice_async(self, force: bool = False) -> bool:
@@ -116,7 +122,7 @@ class BattlePipeline:
             if self._ai_busy:
                 return False
             sess = self.tracker.session
-            trig_key = f"{sess.session_id}|{sess.phase}|{sess.turn}"
+            trig_key = f"{sess.session_id}|{sess.phase}|{sess.turn}|{sess.format}"
             if not force and trig_key == self._last_ai_trigger_key:
                 return False
             self._last_ai_trigger_key = trig_key
@@ -124,11 +130,18 @@ class BattlePipeline:
             lang = self.display_lang
             turn = sess.turn
             phase = sess.phase
+            battle_format = sess.format
         self._notify()
 
         def _worker() -> None:
             try:
-                res = self.llm_coach.advise(self.tool_context(), lang=lang, turn=turn, phase=phase)
+                res = self.llm_coach.advise(
+                    self.tool_context(),
+                    lang=lang,
+                    turn=turn,
+                    phase=phase,
+                    battle_format=battle_format,
+                )
                 with self._lock:
                     self._latest_ai_advice = res.to_dict()
             finally:
@@ -146,13 +159,20 @@ class BattlePipeline:
             lang = self.display_lang
             turn = self.tracker.session.turn
             phase = self.tracker.session.phase
+            battle_format = self.tracker.session.format
         self._notify()
         try:
-            res = self.llm_coach.advise(self.tool_context(), lang=lang, turn=turn, phase=phase)
+            res = self.llm_coach.advise(
+                self.tool_context(),
+                lang=lang,
+                turn=turn,
+                phase=phase,
+                battle_format=battle_format,
+            )
             out = res.to_dict()
             with self._lock:
                 self._latest_ai_advice = out
-                self._last_ai_trigger_key = f"{self.tracker.session.session_id}|{phase}|{turn}"
+                self._last_ai_trigger_key = f"{self.tracker.session.session_id}|{phase}|{turn}|{battle_format}"
             return out
         finally:
             with self._lock:
@@ -192,6 +212,7 @@ class BattlePipeline:
                 self.storage.save(self.tracker.finish())
             self.parser.reset()
             self.tracker.reset()
+            self.parser.format_hint = self.tracker.session.format
             self._last_scene = "unknown"
             self._last_error = None
             self._latest_ai_advice = None
@@ -298,12 +319,42 @@ class BattlePipeline:
                         frame_index=frame.frame_index,
                     )
                     with self._lock:
+                        # Auto-archive finished/progressed match and roll over on next match's Preview/Intro
+                        rolled_over = False
+                        if obs.scene in (SceneType.TEAM_PREVIEW, SceneType.BATTLE_INTRO) and (
+                            self.tracker.session.ended_at is not None or self.tracker.has_battle_progressed()
+                        ):
+                            if self.tracker.session.events:
+                                self.storage.save(self.tracker.finish())
+                            self.tracker.reset()
+                            self.parser.reset_for_new_battle()
+                            self.parser.format_hint = self.tracker.session.format
+                            self._latest_ai_advice = None
+                            self._last_ai_trigger_key = ""
+                            rolled_over = True
+                    if rolled_over:
+                        obs = self.parser.parse_frame(
+                            frame.image,
+                            timestamp_s=frame.timestamp_s,
+                            frame_index=frame.frame_index,
+                        )
+                    with self._lock:
                         self._last_scene = obs.scene.value
                         new_events = self.tracker.ingest(obs)
+                        self.parser.format_hint = self.tracker.session.format
+                        if self.tracker.just_ended and self.tracker.session.events:
+                            self.storage.save(self.tracker.session)
                         is_adb = self._mode.startswith("adb:")
-                        should_broadcast = bool(new_events) or obs.ocr_triggered or (frame.frame_index % 4 == 0)
+                        should_broadcast = (
+                            rolled_over
+                            or self.tracker.just_ended
+                            or bool(new_events)
+                            or obs.ocr_triggered
+                            or (frame.frame_index % 4 == 0)
+                        )
                         ready_for_ai = (
-                            self.llm_coach.config.enabled
+                            self.tracker.session.ended_at is None
+                            and self.llm_coach.config.enabled
                             and self.llm_coach.config.auto_advise_realtime
                             and (
                                 (obs.scene == SceneType.TEAM_PREVIEW and bool(obs.player_team_preview))

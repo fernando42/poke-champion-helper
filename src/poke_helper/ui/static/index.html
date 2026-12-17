@@ -489,6 +489,10 @@
                   <input id="llmModel" placeholder="Model（例如 gpt-4o-mini / qwen2.5:14b）" />
                   <input id="llmTemp" type="number" step="0.1" min="0" max="2" placeholder="Temperature (0.2)" />
                 </div>
+                <div class="slot-row">
+                  <input id="llmContextLength" type="number" step="1024" min="1024" max="262144" title="上下文長度 (context_length / num_ctx)" placeholder="上下文長度 (默認 16384)" />
+                  <input id="llmMaxTokens" type="number" step="128" min="64" max="8192" title="單次最大輸出 Token (max_tokens)" placeholder="最大輸出 Token (默認 1024)" />
+                </div>
                 <input id="llmExtraPrompt" placeholder="自定義額外提示詞（可選，例如偏好保護反制或速攻風格）" />
                 <button class="primary" onclick="saveLlmConfig()">💾 保存 LLM 配置</button>
               </div>
@@ -720,7 +724,10 @@
       renderAiAdvice(snap.ai_advice, snap.ai_busy);
       const fc = (snap.advice && snap.advice.meta_format_counts) ? snap.advice.meta_format_counts : {};
       document.getElementById('metaBadge').textContent = `賽季數據: 單打 ${fc.singles ?? 0} / 雙打 ${fc.doubles ?? 0}`;
-      document.getElementById('turnBadge').textContent = `回合 ${snap.session.turn}`;
+      const turnBadge = document.getElementById('turnBadge');
+      const isEnded = snap.session.phase === 'ended' || Boolean(snap.session.ended_at);
+      turnBadge.textContent = isEnded ? `已結束 · 回合 ${snap.session.turn}` : `回合 ${snap.session.turn}`;
+      turnBadge.className = isEnded ? 'pill opp' : 'pill';
 
       const m = snap.metrics || {};
       document.getElementById('metricsBar').innerHTML = `
@@ -1271,6 +1278,8 @@
         document.getElementById('llmApiKey').placeholder = cfg.has_api_key ? `API Key (${cfg.api_key || '已設置，留空保持不變'})` : 'API Key（本地模型可留空）';
         document.getElementById('llmModel').value = cfg.model || '';
         document.getElementById('llmTemp').value = cfg.temperature ?? 0.2;
+        document.getElementById('llmContextLength').value = cfg.context_length ?? 16384;
+        document.getElementById('llmMaxTokens').value = cfg.max_tokens ?? 1024;
         document.getElementById('llmExtraPrompt').value = cfg.extra_system_prompt || '';
       } catch (_) { }
     }
@@ -1282,6 +1291,8 @@
         base_url: document.getElementById('llmBaseUrl').value.trim(),
         model: document.getElementById('llmModel').value.trim(),
         temperature: Number(document.getElementById('llmTemp').value || 0.2),
+        context_length: Number(document.getElementById('llmContextLength').value || 16384),
+        max_tokens: Number(document.getElementById('llmMaxTokens').value || 1024),
         extra_system_prompt: document.getElementById('llmExtraPrompt').value.trim()
       };
       const rawKey = document.getElementById('llmApiKey').value.trim();

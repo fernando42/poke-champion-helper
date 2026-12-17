@@ -177,13 +177,74 @@ def tool_lookup_move(query: str, lang: str = "zh-Hant", ctx: ToolContext | None 
     }
 
 
+_TYPE_BOOST_ITEMS: dict[str, str] = {
+    "木炭": "火",
+    "神秘水滴": "水",
+    "奇跡種子": "草",
+    "磁鐵": "電",
+    "不融冰": "冰",
+    "黑帶": "格鬥",
+    "毒針": "毒",
+    "柔軟沙子": "地面",
+    "銳利鳥嘴": "飛行",
+    "彎曲的湯匙": "超能力",
+    "銀粉": "蟲",
+    "硬石頭": "岩石",
+    "詛咒之符": "幽靈",
+    "龍之牙": "龍",
+    "黑色眼鏡": "惡",
+    "金屬膜": "鋼",
+    "妖精之羽": "妖精",
+    "絲綢圍巾": "一般",
+}
+
+
+def _find_live_pokemon_specs(
+    canonical_name: str,
+    sess: BattleSession,
+    active_team: Any,
+    prefer_side: str | None = None,
+) -> dict[str, Any]:
+    """Resolve known item, status, HP%, and exact Lv50 stats from live BattleSession & UserTeam."""
+    out: dict[str, Any] = {"exact_stats": {}, "item": None, "status": None, "hp_pct": None, "side": None}
+    sources = (
+        [(canonical_name, "player", sess.player_team), (canonical_name, "opponent", sess.opponent_team)]
+        if prefer_side != "opponent"
+        else [(canonical_name, "opponent", sess.opponent_team), (canonical_name, "player", sess.player_team)]
+    )
+    for name, side_label, team_map in sources:
+        mon = team_map.get(name)
+        if mon:
+            out["side"] = side_label
+            out["exact_stats"] = dict(mon.exact_stats)
+            out["item"] = mon.item
+            out["status"] = mon.status
+            out["hp_pct"] = mon.hp_pct
+            if mon.hp_max and "hp" not in out["exact_stats"]:
+                out["exact_stats"]["hp"] = mon.hp_max
+            return out
+    if active_team and prefer_side != "opponent":
+        for member in active_team.members:
+            if member.species == canonical_name:
+                out["side"] = "player"
+                out["exact_stats"] = member.stats.to_plain_dict()
+                out["item"] = member.item
+                return out
+    return out
+
+
 def tool_compare_speeds(
     player_pokemon: str,
     opponent_pokemon: str,
     player_exact_speed: int | None = None,
-    player_tailwind: bool = False,
-    opponent_tailwind: bool = False,
-    trick_room: bool = False,
+    player_stage: int = 0,
+    opponent_stage: int = 0,
+    player_tailwind: bool | None = None,
+    opponent_tailwind: bool | None = None,
+    player_paralyzed: bool | None = None,
+    opponent_paralyzed: bool | None = None,
+    player_choice_scarf: bool | None = None,
+    trick_room: bool | None = None,
     lang: str = "zh-Hant",
     ctx: ToolContext | None = None,
 ) -> dict[str, Any]:
@@ -192,15 +253,33 @@ def tool_compare_speeds(
     o_ent, _ = c.db.match_pokemon(opponent_pokemon, min_score=0.45)
     if not p_ent or not o_ent:
         return {"error": f"Unable to match Pokémon: {player_pokemon} vs {opponent_pokemon}"}
+    sess, _ = _load_live_session_and_advice(c, lang=lang)
+    active_team = c.team_store.get_active_team()
+    p_live = _find_live_pokemon_specs(p_ent.zh_hant, sess, active_team, prefer_side="player")
+    o_live = _find_live_pokemon_specs(o_ent.zh_hant, sess, active_team, prefer_side="opponent")
+
+    exact_spe = player_exact_speed if player_exact_speed is not None else p_live["exact_stats"].get("spe")
+    p_scarf = player_choice_scarf if player_choice_scarf is not None else (p_live["item"] == "講究圍巾")
+    p_tw = player_tailwind if player_tailwind is not None else sess.field.player_tailwind
+    o_tw = opponent_tailwind if opponent_tailwind is not None else sess.field.opponent_tailwind
+    p_par = player_paralyzed if player_paralyzed is not None else (p_live["status"] == "麻痺")
+    o_par = opponent_paralyzed if opponent_paralyzed is not None else (o_live["status"] == "麻痺")
+    tr = trick_room if trick_room is not None else sess.field.trick_room
+
     cmp = compare_speed_tiers(
         player_name=p_ent.label(lang),
         player_base_spe=p_ent.base_stats["spe"],
         opp_name=o_ent.label(lang),
         opp_base_spe=o_ent.base_stats["spe"],
-        player_tailwind=player_tailwind,
-        opp_tailwind=opponent_tailwind,
-        trick_room=trick_room,
-        player_exact_speed=player_exact_speed,
+        player_stage=player_stage,
+        opp_stage=opponent_stage,
+        player_tailwind=p_tw,
+        opp_tailwind=o_tw,
+        player_paralyzed=p_par,
+        opp_paralyzed=o_par,
+        trick_room=tr,
+        player_exact_speed=exact_spe,
+        player_choice_scarf=p_scarf,
     )
     return cmp.to_dict()
 
@@ -209,16 +288,27 @@ def tool_calculate_damage(
     attacker: str,
     defender: str,
     move: str,
-    is_doubles_spread: bool = False,
+    is_doubles_spread: bool | None = None,
     attacker_stat_override: int | None = None,
     defender_hp_override: int | None = None,
     defender_def_override: int | None = None,
+    attacker_sp: int | None = None,
+    defender_hp_sp: int | None = None,
+    defender_def_sp: int | None = None,
     attacker_ev: int = 252,
     attacker_nature: float = 1.0,
     defender_hp_ev: int = 0,
     defender_def_ev: int = 0,
-    item_mult: float = 1.0,
+    attacker_stage: int = 0,
+    defender_stage: int = 0,
+    weather: str | None = None,
+    terrain: str | None = None,
+    has_screen: bool = False,
+    is_burned: bool | None = None,
+    item_mult: float | None = None,
     is_crit: bool = False,
+    defender_current_hp_pct: float | None = None,
+    use_live_context: bool = True,
     lang: str = "zh-Hant",
     ctx: ToolContext | None = None,
 ) -> dict[str, Any]:
@@ -230,6 +320,54 @@ def tool_calculate_damage(
         return {"error": "Unable to match attacker, defender, or move"}
     off_k = "atk" if m_ent.category == "physical" else "spa"
     def_k = "def" if m_ent.category == "physical" else "spd"
+
+    eff_spread = bool(is_doubles_spread) if is_doubles_spread is not None else False
+    eff_weather = weather
+    eff_terrain = terrain
+    eff_battle_format = "singles"
+    eff_atk_stat = attacker_stat_override
+    eff_def_hp = defender_hp_override
+    eff_def_stat = defender_def_override
+    eff_item_mult = item_mult if item_mult is not None else 1.0
+    eff_burned = bool(is_burned) if is_burned is not None else False
+    eff_av = False
+    eff_cur_pct = defender_current_hp_pct
+
+    if use_live_context:
+        sess, _ = _load_live_session_and_advice(c, lang=lang)
+        active_team = c.team_store.get_active_team()
+        eff_battle_format = sess.format
+        if is_doubles_spread is None:
+            eff_spread = sess.format == "doubles" and m_ent.target in ("all_opponents", "all_other_pokemon")
+        if eff_weather is None:
+            eff_weather = sess.field.weather
+        if eff_terrain is None:
+            eff_terrain = sess.field.terrain
+
+        atk_live = _find_live_pokemon_specs(a_ent.zh_hant, sess, active_team)
+        def_live = _find_live_pokemon_specs(d_ent.zh_hant, sess, active_team)
+
+        if eff_atk_stat is None and attacker_sp is None:
+            eff_atk_stat = atk_live["exact_stats"].get(off_k)
+        if eff_def_hp is None and defender_hp_sp is None:
+            eff_def_hp = def_live["exact_stats"].get("hp")
+        if eff_def_stat is None and defender_def_sp is None:
+            eff_def_stat = def_live["exact_stats"].get(def_k)
+        if is_burned is None and atk_live["status"] == "灼傷":
+            eff_burned = True
+        if item_mult is None and atk_live["item"]:
+            ait = atk_live["item"]
+            if ait == "生命寶珠":
+                eff_item_mult = 1.3
+            elif (ait == "講究頭帶" and m_ent.category == "physical") or (ait == "講究眼鏡" and m_ent.category == "special"):
+                eff_item_mult = 1.5
+            elif _TYPE_BOOST_ITEMS.get(ait) == m_ent.type:
+                eff_item_mult = 1.2
+        if def_live["item"] == "突擊背心":
+            eff_av = True
+        if eff_cur_pct is None and def_live["hp_pct"] is not None and def_live["hp_pct"] < 100.0:
+            eff_cur_pct = def_live["hp_pct"]
+
     res = calculate_damage(
         move_name=m_ent.label(lang),
         move_type=m_ent.type,
@@ -244,17 +382,29 @@ def tool_calculate_damage(
         attacker_nature=attacker_nature,
         defender_hp_ev=defender_hp_ev,
         defender_def_ev=defender_def_ev,
-        attacker_stat_override=attacker_stat_override,
-        defender_def_override=defender_def_override,
-        defender_hp_override=defender_hp_override,
-        item_mult=item_mult,
-        is_doubles_spread=is_doubles_spread,
+        attacker_stat_override=eff_atk_stat,
+        defender_def_override=eff_def_stat,
+        defender_hp_override=eff_def_hp,
+        attacker_sp=attacker_sp,
+        defender_hp_sp=defender_hp_sp,
+        defender_def_sp=defender_def_sp,
+        attacker_stage=attacker_stage,
+        defender_stage=defender_stage,
+        weather=eff_weather,
+        terrain=eff_terrain,
+        has_screen=has_screen,
+        battle_format=eff_battle_format,
+        defender_assault_vest=eff_av,
+        defender_current_hp_pct=eff_cur_pct,
+        item_mult=eff_item_mult,
+        is_doubles_spread=eff_spread,
         is_crit=is_crit,
+        is_burned=eff_burned,
     )
     out = res.to_dict()
     out["attacker"] = a_ent.label(lang)
     out["defender"] = d_ent.label(lang)
-    out["is_doubles_spread"] = is_doubles_spread
+    out["is_doubles_spread"] = eff_spread
     return out
 
 
@@ -364,16 +514,21 @@ def get_openai_tool_schemas() -> list[dict[str, Any]]:
             "type": "function",
             "function": {
                 "name": "compare_speeds",
-                "description": "Compare Level 50 speed benchmarks between a player Pokémon and an opponent Pokémon, accounting for exact speed, Tailwind, and Trick Room.",
+                "description": "Compare Level 50 speed order between two Pokémon (auto-fills your active team's exact speed/Scarf & live Tailwind/Trick Room, plus stat stages & paralysis).",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "player_pokemon": {"type": "string"},
                         "opponent_pokemon": {"type": "string"},
                         "player_exact_speed": {"type": "integer"},
-                        "player_tailwind": {"type": "boolean", "default": False},
-                        "opponent_tailwind": {"type": "boolean", "default": False},
-                        "trick_room": {"type": "boolean", "default": False},
+                        "player_stage": {"type": "integer", "default": 0},
+                        "opponent_stage": {"type": "integer", "default": 0},
+                        "player_tailwind": {"type": "boolean"},
+                        "opponent_tailwind": {"type": "boolean"},
+                        "player_paralyzed": {"type": "boolean"},
+                        "opponent_paralyzed": {"type": "boolean"},
+                        "player_choice_scarf": {"type": "boolean"},
+                        "trick_room": {"type": "boolean"},
                         "lang": {"type": "string", "default": "zh-Hant"},
                     },
                     "required": ["player_pokemon", "opponent_pokemon"],
@@ -384,19 +539,30 @@ def get_openai_tool_schemas() -> list[dict[str, Any]]:
             "type": "function",
             "function": {
                 "name": "calculate_damage_tool",
-                "description": "Calculate exact 16-roll Level 50 damage range and KO verdict (supports exact stat overrides and Doubles 0.75x spread damage).",
+                "description": "Calculate exact 16-roll Level 50 damage & KO odds (auto-injects live team stats/items, weather, terrain, burn, Assault Vest, current HP%, and Doubles 0.75x spread; supports stat stages & screens).",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "attacker": {"type": "string"},
                         "defender": {"type": "string"},
                         "move": {"type": "string"},
-                        "is_doubles_spread": {"type": "boolean", "default": False},
+                        "is_doubles_spread": {"type": "boolean"},
+                        "attacker_stage": {"type": "integer", "default": 0, "description": "Attack/SpA stat stage (-6..+6, e.g. -1 Intimidate, +2 Swords Dance)"},
+                        "defender_stage": {"type": "integer", "default": 0, "description": "Defense/SpD stat stage (-6..+6)"},
+                        "weather": {"type": "string", "description": "大晴天/下雨/沙暴/下雪 (defaults to live field)"},
+                        "terrain": {"type": "string", "description": "電氣場地/青草場地/精神場地/薄霧場地 (defaults to live field)"},
+                        "has_screen": {"type": "boolean", "default": False, "description": "Reflect / Light Screen / Aurora Veil active"},
+                        "is_burned": {"type": "boolean"},
                         "attacker_stat_override": {"type": "integer"},
                         "defender_hp_override": {"type": "integer"},
                         "defender_def_override": {"type": "integer"},
-                        "item_mult": {"type": "number", "default": 1.0},
+                        "attacker_sp": {"type": "integer", "description": "Champions 0-32 SP in Attack/SpA"},
+                        "defender_hp_sp": {"type": "integer", "description": "Champions 0-32 SP in HP"},
+                        "defender_def_sp": {"type": "integer", "description": "Champions 0-32 SP in Def/SpD"},
+                        "defender_current_hp_pct": {"type": "number", "description": "Defender current HP% (0-100) for chipped KO verdict"},
+                        "item_mult": {"type": "number"},
                         "is_crit": {"type": "boolean", "default": False},
+                        "use_live_context": {"type": "boolean", "default": True},
                         "lang": {"type": "string", "default": "zh-Hant"},
                     },
                     "required": ["attacker", "defender", "move"],
@@ -444,9 +610,14 @@ def dispatch_mcp_tool(name: str, arguments: dict[str, Any], ctx: ToolContext | N
             player_pokemon=a["player_pokemon"],
             opponent_pokemon=a["opponent_pokemon"],
             player_exact_speed=a.get("player_exact_speed"),
-            player_tailwind=bool(a.get("player_tailwind", False)),
-            opponent_tailwind=bool(a.get("opponent_tailwind", False)),
-            trick_room=bool(a.get("trick_room", False)),
+            player_stage=int(a.get("player_stage", 0)),
+            opponent_stage=int(a.get("opponent_stage", 0)),
+            player_tailwind=a.get("player_tailwind"),
+            opponent_tailwind=a.get("opponent_tailwind"),
+            player_paralyzed=a.get("player_paralyzed"),
+            opponent_paralyzed=a.get("opponent_paralyzed"),
+            player_choice_scarf=a.get("player_choice_scarf"),
+            trick_room=a.get("trick_room"),
             lang=a.get("lang", "zh-Hant"),
             ctx=ctx,
         ),
@@ -454,12 +625,23 @@ def dispatch_mcp_tool(name: str, arguments: dict[str, Any], ctx: ToolContext | N
             attacker=a["attacker"],
             defender=a["defender"],
             move=a["move"],
-            is_doubles_spread=bool(a.get("is_doubles_spread", False)),
+            is_doubles_spread=a.get("is_doubles_spread"),
             attacker_stat_override=a.get("attacker_stat_override"),
             defender_hp_override=a.get("defender_hp_override"),
             defender_def_override=a.get("defender_def_override"),
-            item_mult=float(a.get("item_mult", 1.0)),
+            attacker_sp=a.get("attacker_sp"),
+            defender_hp_sp=a.get("defender_hp_sp"),
+            defender_def_sp=a.get("defender_def_sp"),
+            attacker_stage=int(a.get("attacker_stage", 0)),
+            defender_stage=int(a.get("defender_stage", 0)),
+            weather=a.get("weather"),
+            terrain=a.get("terrain"),
+            has_screen=bool(a.get("has_screen", False)),
+            is_burned=a.get("is_burned"),
+            item_mult=a.get("item_mult"),
             is_crit=bool(a.get("is_crit", False)),
+            defender_current_hp_pct=a.get("defender_current_hp_pct"),
+            use_live_context=bool(a.get("use_live_context", True)),
             lang=a.get("lang", "zh-Hant"),
             ctx=ctx,
         ),
@@ -514,38 +696,59 @@ def create_mcp_server(api_url: str | None = None, host: str = "127.0.0.1", port:
     def lookup_move(query: str, lang: str = "zh-Hant") -> dict[str, Any]:
         return tool_lookup_move(query=query, lang=lang, ctx=ctx)
 
-    @mcp.tool(description="Compare Level 50 speed tiers between two Pokémon with optional exact speed, Tailwind, and Trick Room.")
+    @mcp.tool(description="Compare Level 50 speed order between two Pokémon (auto-fills your exact speed/Scarf & live field, plus stat stages & paralysis).")
     def compare_speeds(
         player_pokemon: str,
         opponent_pokemon: str,
         player_exact_speed: int | None = None,
-        player_tailwind: bool = False,
-        opponent_tailwind: bool = False,
-        trick_room: bool = False,
+        player_stage: int = 0,
+        opponent_stage: int = 0,
+        player_tailwind: bool | None = None,
+        opponent_tailwind: bool | None = None,
+        player_paralyzed: bool | None = None,
+        opponent_paralyzed: bool | None = None,
+        player_choice_scarf: bool | None = None,
+        trick_room: bool | None = None,
         lang: str = "zh-Hant",
     ) -> dict[str, Any]:
         return tool_compare_speeds(
             player_pokemon=player_pokemon,
             opponent_pokemon=opponent_pokemon,
             player_exact_speed=player_exact_speed,
+            player_stage=player_stage,
+            opponent_stage=opponent_stage,
             player_tailwind=player_tailwind,
             opponent_tailwind=opponent_tailwind,
+            player_paralyzed=player_paralyzed,
+            opponent_paralyzed=opponent_paralyzed,
+            player_choice_scarf=player_choice_scarf,
             trick_room=trick_room,
             lang=lang,
             ctx=ctx,
         )
 
-    @mcp.tool(description="Calculate exact 16-roll Level 50 damage range and KO odds (supports exact stats & Doubles 0.75x spread).")
+    @mcp.tool(description="Calculate exact 16-roll Level 50 damage & KO odds (auto-injects live team stats/items, weather, terrain, burn, Assault Vest, current HP%, and Doubles 0.75x spread).")
     def calculate_damage_tool(
         attacker: str,
         defender: str,
         move: str,
-        is_doubles_spread: bool = False,
+        is_doubles_spread: bool | None = None,
         attacker_stat_override: int | None = None,
         defender_hp_override: int | None = None,
         defender_def_override: int | None = None,
-        item_mult: float = 1.0,
+        attacker_sp: int | None = None,
+        defender_hp_sp: int | None = None,
+        defender_def_sp: int | None = None,
+        attacker_stage: int = 0,
+        defender_stage: int = 0,
+        weather: str | None = None,
+        terrain: str | None = None,
+        has_screen: bool = False,
+        is_burned: bool | None = None,
+        item_mult: float | None = None,
         is_crit: bool = False,
+        defender_current_hp_pct: float | None = None,
+        use_live_context: bool = True,
         lang: str = "zh-Hant",
     ) -> dict[str, Any]:
         return tool_calculate_damage(
@@ -556,8 +759,19 @@ def create_mcp_server(api_url: str | None = None, host: str = "127.0.0.1", port:
             attacker_stat_override=attacker_stat_override,
             defender_hp_override=defender_hp_override,
             defender_def_override=defender_def_override,
+            attacker_sp=attacker_sp,
+            defender_hp_sp=defender_hp_sp,
+            defender_def_sp=defender_def_sp,
+            attacker_stage=attacker_stage,
+            defender_stage=defender_stage,
+            weather=weather,
+            terrain=terrain,
+            has_screen=has_screen,
+            is_burned=is_burned,
             item_mult=item_mult,
             is_crit=is_crit,
+            defender_current_hp_pct=defender_current_hp_pct,
+            use_live_context=use_live_context,
             lang=lang,
             ctx=ctx,
         )

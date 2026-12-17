@@ -1,0 +1,405 @@
+{
+  "active_team_id": "4996397872",
+  "teams": [
+    {
+      "team_id": "4996397872",
+      "name": "新隊伍 1",
+      "format": "singles",
+      "notes": "",
+      "members": [
+        {
+          "slot": 1,
+          "species": "班基拉斯",
+          "dex_id": 248,
+          "form_id": 0,
+          "item": "班基拉斯進化石",
+          "ability": "揚沙",
+          "nature": "固執",
+          "moves": [
+            "地震",
+            "拍落",
+            "尖石攻擊",
+            "雪崩"
+          ],
+          "stats": {
+            "hp": 207,
+            "atk": 204,
+            "def": 132,
+            "spa": 103,
+            "spd": 120,
+            "spe": 81
+          },
+          "sp_spread": {
+            "hp": 32,
+            "atk": 32,
+            "def": 2,
+            "spa": 0,
+            "spd": 0,
+            "spe": 0
+          },
+          "notes": ""
+        },
+        {
+          "slot": 2,
+          "species": "熾焰咆哮虎",
+          "dex_id": 727,
+          "form_id": 0,
+          "item": "文柚果",
+          "ability": "威嚇",
+          "nature": "爽朗",
+          "moves": [
+            "ＤＤ金勾臂",
+            "閃焰衝鋒",
+            "鬼火",
+            "拋下狠話"
+          ],
+          "stats": {
+            "hp": 202,
+            "atk": 139,
+            "def": 110,
+            "spa": 90,
+            "spd": 110,
+            "spe": 121
+          },
+          "sp_spread": {
+            "hp": 32,
+            "atk": 4,
+            "def": 0,
+            "spa": 0,
+            "spd": 0,
+            "spe": 30
+          },
+          "notes": ""
+        },
+        {
+          "slot": 3,
+          "species": "烈咬陸鯊",
+          "dex_id": 445,
+          "form_id": 0,
+          "item": "烈咬陸鯊進化石Z",
+          "ability": "粗糙皮膚",
+          "nature": "內斂",
+          "moves": [
+            "大地之力",
+            "流星群",
+            "力量寶石",
+            "大字爆炎"
+          ],
+          "stats": {
+            "hp": 200,
+            "atk": 135,
+            "def": 115,
+            "spa": 143,
+            "spd": 105,
+            "spe": 141
+          },
+          "sp_spread": {
+            "hp": 17,
+            "atk": 0,
+            "def": 0,
+            "spa": 30,
+            "spd": 0,
+            "spe": 19
+          },
+          "notes": ""
+        },
+        {
+          "slot": 4,
+          "species": "骨紋巨聲鱷",
+          "dex_id": 911,
+          "form_id": 0,
+          "item": "吃剩的東西",
+          "ability": "單純",
+          "nature": "溫和",
+          "moves": [
+            "閃焰高歌",
+            "暗影球",
+            "詛咒",
+            "偷懶"
+          ],
+          "stats": {
+            "hp": 211,
+            "atk": 85,
+            "def": 139,
+            "spa": 130,
+            "spd": 121,
+            "spe": 86
+          },
+          "sp_spread": {
+            "hp": 32,
+            "atk": 0,
+            "def": 19,
+            "spa": 0,
+            "spd": 15,
+            "spe": 0
+          },
+          "notes": ""
+        },
+        {
+          "slot": 5,
+          "species": "三首惡龍",
+          "dex_id": 635,
+          "form_id": 0,
+          "item": "逃脫按鍵",
+          "ability": "飄浮",
+          "nature": "膽小",
+          "moves": [
+            "惡之波動",
+            "順風",
+            "挑晕",
+            "晨光"
+          ],
+          "stats": {
+            "hp": 196,
+            "atk": 112,
+            "def": 110,
+            "spa": 150,
+            "spd": 110,
+            "spe": 165
+          },
+          "sp_spread": {
+            "hp": 29,
+            "atk": 0,
+            "def": 0,
+            "spa": 5,
+            "spd": 0,
+            "spe": 32
+          },
+          "notes": ""
+        },
+        {
+          "slot": 6,
+          "species": "貓鼬斬",
+          "dex_id": 335,
+          "form_id": 0,
+          "item": "劇毒寶珠",
+          "ability": "中毒激升",
+          "nature": "爽朗",
+          "moves": [
+            "擊掌奇襲",
+            "硬撐",
+            "近身戰",
+            "投榔"
+          ],
+          "stats": {
+            "hp": 167,
+            "atk": 150,
+            "def": 80,
+            "spa": 72,
+            "spd": 80,
+            "spe": 156
+          },
+          "sp_spread": {
+            "hp": 19,
+            "atk": 15,
+            "def": 0,
+            "spa": 0,
+            "spd": 0,
+            "spe": 32
+          },
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "team_id": "a161d7b452",
+      "name": "新隊伍 2",
+      "format": "doubles",
+      "notes": "",
+      "members": [
+        {
+          "slot": 1,
+          "species": "雷吉艾斯",
+          "dex_id": 378,
+          "form_id": 0,
+          "item": "講究眼鏡",
+          "ability": "冰凍之軀",
+          "nature": "內斂",
+          "moves": [
+            "暴風雪",
+            "冰凍光束",
+            "十萬伏特",
+            "真氣彈"
+          ],
+          "stats": {
+            "hp": 187,
+            "atk": 63,
+            "def": 122,
+            "spa": 167,
+            "spd": 220,
+            "spe": 70
+          },
+          "sp_spread": {
+            "hp": 32,
+            "atk": 0,
+            "def": 2,
+            "spa": 32,
+            "spd": 0,
+            "spe": 0
+          },
+          "notes": ""
+        },
+        {
+          "slot": 2,
+          "species": "雪妖女",
+          "dex_id": 478,
+          "form_id": 0,
+          "item": "雪妖女進化石",
+          "ability": "詛咒之軀",
+          "nature": "膽小",
+          "moves": [
+            "暴風雪",
+            "暗影球",
+            "極光幕",
+            "守住"
+          ],
+          "stats": {
+            "hp": 151,
+            "atk": 90,
+            "def": 92,
+            "spa": 125,
+            "spd": 91,
+            "spe": 178
+          },
+          "sp_spread": {
+            "hp": 6,
+            "atk": 0,
+            "def": 2,
+            "spa": 25,
+            "spd": 1,
+            "spe": 32
+          },
+          "notes": ""
+        },
+        {
+          "slot": 3,
+          "species": "席多藍恩",
+          "dex_id": 485,
+          "form_id": 0,
+          "item": "突擊背心",
+          "ability": "引火",
+          "nature": "內斂",
+          "moves": [
+            "熱風",
+            "晨光",
+            "大地之力",
+            "力量寶石"
+          ],
+          "stats": {
+            "hp": 197,
+            "atk": 99,
+            "def": 143,
+            "spa": 176,
+            "spd": 128,
+            "spe": 103
+          },
+          "sp_spread": {
+            "hp": 31,
+            "atk": 0,
+            "def": 17,
+            "spa": 10,
+            "spd": 2,
+            "spe": 6
+          },
+          "notes": ""
+        },
+        {
+          "slot": 4,
+          "species": "大狃拉",
+          "dex_id": 903,
+          "form_id": 0,
+          "item": "白色香草",
+          "ability": "輕裝",
+          "nature": "固執",
+          "moves": [
+            "剋命爪",
+            "近身戰",
+            "岩崩",
+            "擊掌奇襲"
+          ],
+          "stats": {
+            "hp": 176,
+            "atk": 187,
+            "def": 81,
+            "spa": 54,
+            "spd": 101,
+            "spe": 163
+          },
+          "sp_spread": {
+            "hp": 21,
+            "atk": 20,
+            "def": 1,
+            "spa": 0,
+            "spd": 1,
+            "spe": 23
+          },
+          "notes": ""
+        },
+        {
+          "slot": 5,
+          "species": "轟擂金剛猩",
+          "dex_id": 812,
+          "form_id": 0,
+          "item": "奇跡種子",
+          "ability": "青草製造者",
+          "nature": "固執",
+          "moves": [
+            "木槌",
+            "十萬馬力",
+            "青草滑梯",
+            "擊掌奇襲"
+          ],
+          "stats": {
+            "hp": 199,
+            "atk": 176,
+            "def": 111,
+            "spa": 72,
+            "spd": 102,
+            "spe": 119
+          },
+          "sp_spread": {
+            "hp": 24,
+            "atk": 15,
+            "def": 1,
+            "spa": 0,
+            "spd": 12,
+            "spe": 14
+          },
+          "notes": ""
+        },
+        {
+          "slot": 6,
+          "species": "西獅海壬",
+          "dex_id": 730,
+          "form_id": 0,
+          "item": "生命寶珠",
+          "ability": "濕潤之聲",
+          "nature": "內斂",
+          "moves": [
+            "黑霧",
+            "月亮之力",
+            "巨聲",
+            "守住"
+          ],
+          "stats": {
+            "hp": 187,
+            "atk": 84,
+            "def": 108,
+            "spa": 176,
+            "spd": 136,
+            "spe": 86
+          },
+          "sp_spread": {
+            "hp": 32,
+            "atk": 0,
+            "def": 14,
+            "spa": 14,
+            "spd": 0,
+            "spe": 6
+          },
+          "notes": ""
+        }
+      ]
+    }
+  ]
+}

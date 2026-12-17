@@ -13,9 +13,11 @@ from poke_helper.vision.roi import RoiProfile, crop_norm
 class SceneType(str, Enum):
     UNKNOWN = "unknown"
     TEAM_PREVIEW = "team_preview"
+    BATTLE_INTRO = "battle_intro"
     COMMAND_SELECT = "command_select"
     STATUS_MODAL = "status_modal"
     BATTLE_HISTORY_MODAL = "battle_history_modal"
+    BATTLE_RESULT = "battle_result"
     BATTLE_ACTION = "battle_action"
 
 
@@ -69,5 +71,27 @@ def classify_scene(frame_bgr: np.ndarray, profile: RoiProfile) -> SceneType:
     if mb > 110 and mb > mr + 25 and or_ > og + 15:
         return SceneType.COMMAND_SELECT
 
-    # 5. Live Battle Action (animation / subtitles / transitions)
+    # 5. Split-Screen Trainer Banner Pair (Intro VS screen vs Post-Battle Win/Loss Result screen):
+    # Inner left blue nameplate (0.19, 0.86, 0.37, 0.95) & inner right crimson nameplate (0.63, 0.86, 0.80, 0.95)
+    lban = crop_norm(frame_bgr, (0.19, 0.86, 0.37, 0.95))
+    lb_in, lg_in, lr_in = _mean_bgr(lban)
+    rban = crop_norm(frame_bgr, (0.63, 0.86, 0.80, 0.95))
+    rb_in, rg_in, rr_in = _mean_bgr(rban)
+    if (
+        lb_in > 110
+        and lb_in > lr_in + 55
+        and lb_in > lg_in + 55
+        and rr_in > 115
+        and rr_in > rb_in + 50
+        and rr_in > rg_in + 75
+    ):
+        lw = crop_norm(frame_bgr, (0.08, 0.87, 0.16, 0.95))
+        lwb, _, lwr = _mean_bgr(lw)
+        rw = crop_norm(frame_bgr, (0.84, 0.87, 0.92, 0.95))
+        _, rwg, rwr = _mean_bgr(rw)
+        if (lwb > 130 and lwb > lwr + 50) and (rwr > 130 and rwr > rwg + 50):
+            return SceneType.BATTLE_INTRO
+        return SceneType.BATTLE_RESULT
+
+    # 6. Live Battle Action (animation / subtitles / transitions / rank result overlays)
     return SceneType.BATTLE_ACTION

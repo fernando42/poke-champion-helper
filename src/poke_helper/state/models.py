@@ -22,6 +22,7 @@ class EventType(str, Enum):
     STATUS = "status"
     CRITICAL_HIT = "critical_hit"
     STAT_CHANGE = "stat_change"
+    BATTLE_END = "battle_end"
     NOTE = "note"
 
 
@@ -115,7 +116,7 @@ class SpeedProof(BaseModel):
 class BattleSession(BaseModel):
     session_id: str
     format: str = "singles"  # "singles" | "doubles"
-    phase: Literal["preview", "command", "executing"] = "command"
+    phase: Literal["preview", "command", "executing", "ended"] = "command"
     selecting_pokemon: str | None = None  # Active player Pokémon currently highlighted for command input
     started_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     ended_at: str | None = None

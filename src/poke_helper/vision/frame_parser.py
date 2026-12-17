@@ -45,6 +45,8 @@ class FrameObservation:
     frame_index: int
     scene: SceneType
     detected_format: str | None = None  # "singles" | "doubles"
+    detected_format_confidence: str = "strong"  # "none" | "weak" | "strong"
+    battle_ended_signal: str | None = None
     field_banner_text: str | None = None
     player_team_preview: list[tuple[str, str]] = field(default_factory=list)  # (pokemon, item)
     player_active_name: str | None = None
@@ -138,8 +140,27 @@ def _has_lime_glow(card_bgr: np.ndarray) -> bool:
     return float((lime > 0).mean()) > 0.15
 
 
-def _detect_doubles_hud(frame_bgr: np.ndarray, profile: RoiProfile) -> bool:
+def _detect_format_from_text(text: str, allow_digits: bool = False) -> str | None:
+    """Detect 'doubles' vs 'singles' from 5-language official battle header/prompt text."""
+    if not text:
+        return None
+    low = text.lower()
+    if any(k in text or k in low for k in ("雙打", "双打", "double", "ダブル", "더블")):
+        return "doubles"
+    if any(k in text or k in low for k in ("單打", "单打", "single", "シングル", "싱글")):
+        return "singles"
+    if allow_digits:
+        if "/4" in text or "4" in text:
+            return "doubles"
+        if "/3" in text or "3" in text:
+            return "singles"
+    return None
+
+
+def _detect_doubles_hud(frame_bgr: np.ndarray, profile: RoiProfile, format_hint: str | None = None) -> bool:
     """Fast (< 0.2ms) pure-pixel check whether 2nd Doubles HUD cards exist on screen."""
+    if format_hint == "doubles":
+        return True
     if "doubles_opponent_slot_0" not in profile.rois or "doubles_player_slot_1" not in profile.rois:
         return False
     opp0_top = crop_norm(frame_bgr, (0.655, 0.025, 0.765, 0.072))
@@ -149,11 +170,13 @@ def _detect_doubles_hud(frame_bgr: np.ndarray, profile: RoiProfile) -> bool:
     # Opponent slot 0 has bright magenta-red top bar; player slot 1 has rich blue-purple top bar
     has_opp0 = (or_ > og + 25) and (or_ > 110)
     has_pl1 = (pb > pr + 20) and (pb > 115)
+    if format_hint == "singles":
+        return bool(has_opp0 and has_pl1)
     return bool(has_opp0 or has_pl1)
 
 
 class FrameParser:
-    """Low-load, diff-gated frame parser for Pokémon Champions Singles."""
+    """Low-load, diff-gated frame parser for Pokémon Champions Singles & Doubles."""
 
     def __init__(
         self,
@@ -161,31 +184,48 @@ class FrameParser:
         ocr: OcrEngine | None = None,
         db: PokedexDB | None = None,
         enable_live_subtitle_ocr: bool = True,
+        format_hint: str | None = None,
     ) -> None:
         self.profile = profile or load_roi_profile()
         self.ocr = ocr or OcrEngine(use_cls=False)
         self.db = db or get_pokedex_db()
         self.enable_live_subtitle_ocr = enable_live_subtitle_ocr
+        self.format_hint: str | None = format_hint
         self.history_stitcher = HistoryModalStitcher()
         self.metrics = ParserMetrics()
 
         self._prev_sub_sig: np.ndarray | None = None
         self._prev_cmd_sig: np.ndarray | None = None
         self._prev_hist_sig: np.ndarray | None = None
+        self._prev_result_sig: np.ndarray | None = None
         self._team_preview_done: bool = False
+        self._team_preview_format_done: bool = False
+        self._battle_intro_done: bool = False
 
-    def reset(self) -> None:
+    def reset_for_new_battle(self) -> None:
+        """Reset per-match deduplication gates while keeping cumulative metrics and format_hint."""
         self.history_stitcher.reset()
-        self.metrics = ParserMetrics()
         self._prev_sub_sig = None
         self._prev_cmd_sig = None
         self._prev_hist_sig = None
+        self._prev_result_sig = None
         self._team_preview_done = False
+        self._team_preview_format_done = False
+        self._battle_intro_done = False
+
+    def reset(self) -> None:
+        self.reset_for_new_battle()
+        self.metrics = ParserMetrics()
 
     def parse_frame(self, frame_bgr: np.ndarray, timestamp_s: float = 0.0, frame_index: int = 0) -> FrameObservation:
         t0 = time.perf_counter()
         scene = classify_scene(frame_bgr, self.profile)
-        obs = FrameObservation(timestamp_s=timestamp_s, frame_index=frame_index, scene=scene)
+        obs = FrameObservation(
+            timestamp_s=timestamp_s,
+            frame_index=frame_index,
+            scene=scene,
+            detected_format_confidence="none",
+        )
         ocr_ms = 0.0
 
         if scene == SceneType.BATTLE_HISTORY_MODAL:
@@ -201,19 +241,66 @@ class FrameParser:
                     self.metrics.history_modal_syncs += 1
                 self._prev_hist_sig = sig
 
-        elif scene == SceneType.TEAM_PREVIEW:
-            if not self._team_preview_done:
-                # Detect Singles vs Doubles from prompt ("請選出3隻" vs "請選出4隻") & header ("單打對戰" vs "雙打對戰")
-                prompt_lines, ms_p = self.ocr.read_lines(
-                    crop_norm(frame_bgr, self.profile.get_box("team_preview_prompt")), upscale_if_narrow=220
-                )
-                ocr_ms += ms_p
-                prompt_joined = " ".join(ln.text for ln in prompt_lines)
-                if "4" in prompt_joined:
-                    obs.detected_format = "doubles"
-                elif "3" in prompt_joined:
-                    obs.detected_format = "singles"
+        elif scene == SceneType.BATTLE_INTRO:
+            if not self._battle_intro_done:
+                top_crop = crop_norm(frame_bgr, (0.38, 0.02, 0.62, 0.16))
+                intro_lines, ms_i = self.ocr.read_lines(top_crop, upscale_if_narrow=240)
+                ocr_ms += ms_i
+                obs.ocr_triggered = True
+                fmt = _detect_format_from_text(" ".join(ln.text for ln in intro_lines), allow_digits=False)
+                if fmt:
+                    obs.detected_format = fmt
+                    obs.detected_format_confidence = "strong"
+                self._battle_intro_done = True
 
+        elif scene == SceneType.BATTLE_RESULT:
+            obs.battle_ended_signal = "result_split_screen"
+
+        elif scene == SceneType.TEAM_PREVIEW:
+            if not self._team_preview_format_done:
+                # 1) Explicit top header ("單打對戰" vs "雙打對戰") with padded 2x upscale
+                hdr_box = (
+                    self.profile.get_box("team_preview_header")
+                    if "team_preview_header" in self.profile.rois
+                    else (0.42, 0.01, 0.60, 0.08)
+                )
+                hdr_crop = crop_norm(frame_bgr, hdr_box)
+                hdr_pad = cv2.copyMakeBorder(
+                    cv2.resize(hdr_crop, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC),
+                    14, 14, 20, 20, cv2.BORDER_CONSTANT, value=(30, 20, 40),
+                )
+                hdr_lines, ms_h = self.ocr.read_lines(hdr_pad, upscale_if_narrow=0, min_confidence=0.35)
+                ocr_ms += ms_h
+                fmt = _detect_format_from_text(" ".join(ln.text for ln in hdr_lines), allow_digits=False)
+
+                # 2) Fallback: prompt ("請選出3隻" vs "請選出4隻")
+                if fmt is None:
+                    prompt_lines, ms_p = self.ocr.read_lines(
+                        crop_norm(frame_bgr, self.profile.get_box("team_preview_prompt")),
+                        upscale_if_narrow=220,
+                        min_confidence=0.35,
+                    )
+                    ocr_ms += ms_p
+                    fmt = _detect_format_from_text(" ".join(ln.text for ln in prompt_lines), allow_digits=True)
+
+                # 3) Fallback: bottom-left selection counter pill ("0/3" vs "0/4")
+                if fmt is None:
+                    cnt_crop = crop_norm(frame_bgr, (0.145, 0.845, 0.245, 0.905))
+                    cnt_pad = cv2.copyMakeBorder(
+                        cv2.resize(cnt_crop, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC),
+                        12, 12, 16, 16, cv2.BORDER_CONSTANT, value=(35, 30, 75),
+                    )
+                    cnt_lines, ms_c = self.ocr.read_lines(cnt_pad, upscale_if_narrow=0, min_confidence=0.35)
+                    ocr_ms += ms_c
+                    fmt = _detect_format_from_text(" ".join(ln.text for ln in cnt_lines), allow_digits=True)
+
+                if fmt is not None:
+                    obs.detected_format = fmt
+                    obs.detected_format_confidence = "strong"
+                    obs.ocr_triggered = True
+                    self._team_preview_format_done = True
+
+            if not self._team_preview_done:
                 team: list[tuple[str, str]] = []
                 for slot_box in self.profile.get_box_list("team_preview_player_slots"):
                     crop = crop_norm(frame_bgr, slot_box)
@@ -233,8 +320,9 @@ class FrameParser:
                     self._team_preview_done = True
 
         elif scene == SceneType.COMMAND_SELECT:
-            is_doubles = _detect_doubles_hud(frame_bgr, self.profile)
+            is_doubles = _detect_doubles_hud(frame_bgr, self.profile, format_hint=self.format_hint)
             obs.detected_format = "doubles" if is_doubles else "singles"
+            obs.detected_format_confidence = "weak"
 
             opp_boxes = (
                 [
@@ -361,21 +449,59 @@ class FrameParser:
                 mv_lines, ms3 = self.ocr.read_lines(moves_crop, upscale_if_narrow=320)
                 ocr_ms += ms3
                 obs.player_moves = self._parse_move_panel(mv_lines)
+                if len(obs.opponent_active_slots) >= 2 or len(obs.player_active_slots) >= 2:
+                    obs.detected_format = "doubles"
+                    obs.detected_format_confidence = "strong"
                 self._prev_cmd_sig = cmd_sig
 
-        elif scene == SceneType.BATTLE_ACTION and self.enable_live_subtitle_ocr:
-            sub_crop = crop_norm(frame_bgr, self.profile.get_box("battle_subtitle"))
-            sig, ratio = _white_text_signature(sub_crop, (128, 32))
-            if 0.0020 < ratio < 0.28 and _mask_change_ratio(self._prev_sub_sig, sig) > 0.32:
-                lines, ms = self.ocr.read_lines(sub_crop, upscale_if_narrow=0, min_confidence=0.58)
-                ocr_ms += ms
-                obs.ocr_triggered = True
-                if lines:
-                    joined = " ".join(ln.text for ln in lines)
-                    # Filter tiny non-sentence noise (single symbol or timer digits)
-                    if len(re.sub(r"[\W\d_]+", "", joined)) >= 3:
-                        obs.subtitle_text = joined
-                self._prev_sub_sig = sig
+        elif scene == SceneType.BATTLE_ACTION:
+            if self.enable_live_subtitle_ocr:
+                sub_crop = crop_norm(frame_bgr, self.profile.get_box("battle_subtitle"))
+                sig, ratio = _white_text_signature(sub_crop, (128, 32))
+                if 0.0020 < ratio < 0.28 and _mask_change_ratio(self._prev_sub_sig, sig) > 0.32:
+                    lines, ms = self.ocr.read_lines(sub_crop, upscale_if_narrow=0, min_confidence=0.58)
+                    ocr_ms += ms
+                    obs.ocr_triggered = True
+                    if lines:
+                        joined = " ".join(ln.text for ln in lines)
+                        # Filter tiny non-sentence noise (single symbol or timer digits)
+                        if len(re.sub(r"[\W\d_]+", "", joined)) >= 3:
+                            obs.subtitle_text = joined
+                            low_sub = joined.lower()
+                            if any(
+                                k in joined or k in low_sub
+                                for k in (
+                                    "戰勝了", "战胜了", "獲得了勝利", "获得了胜利", "輸給了", "输给了", "投降",
+                                    "won the battle", "lost the battle", "forfeited", "surrendered",
+                                    "勝利した", "敗北した", "降参", "승리했다", "패배했다", "항복",
+                                )
+                            ):
+                                obs.battle_ended_signal = "end_subtitle"
+                    self._prev_sub_sig = sig
+
+            # Check purple-indigo Ranked Result card / Main Lobby return overlay
+            if obs.battle_ended_signal is None:
+                rcard = crop_norm(frame_bgr, (0.50, 0.19, 0.85, 0.50))
+                cb, cg, cr = rcard.reshape(-1, 3).mean(axis=0)
+                is_purple_card = cb > 105 and cb > cg + 40 and cb > cr + 20 and float(rcard.std()) < 62.0
+                if is_purple_card:
+                    right_region = crop_norm(frame_bgr, (0.49, 0.17, 0.86, 0.83))
+                    r_sig, r_ratio = _white_text_signature(right_region, (96, 64))
+                    if r_ratio > 0.005 and _mask_change_ratio(self._prev_result_sig, r_sig) > 0.25:
+                        res_lines, ms_r = self.ocr.read_lines(right_region, upscale_if_narrow=0, min_confidence=0.55)
+                        ocr_ms += ms_r
+                        obs.ocr_triggered = True
+                        res_joined = " ".join(ln.text for ln in res_lines)
+                        res_low = res_joined.lower()
+                        if any(
+                            k in res_joined or k in res_low
+                            for k in ("vp", "球級", "球级", "獲得", "获得", "連勝", "连胜", "級別", "级别", "rank", "ランク", "랭크")
+                        ) or (
+                            "盒子" in res_joined
+                            and any(k in res_joined for k in ("訓練", "训练", "商店", "錄用", "录用"))
+                        ):
+                            obs.battle_ended_signal = "rank_result_or_lobby"
+                        self._prev_result_sig = r_sig
 
         frame_ms = (time.perf_counter() - t0) * 1000.0
         obs.frame_ms = frame_ms

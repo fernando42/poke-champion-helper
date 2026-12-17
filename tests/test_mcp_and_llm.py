@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from poke_helper.assistant.advisor import BattleAdvisor
@@ -206,6 +207,7 @@ def test_openai_mcp_coach_disabled_by_default_and_tool_loop(tmp_path: Path) -> N
             "base_url": "http://mock-llm.local/v1",
             "api_key": "sk-secret-key-9999",
             "model": "qwen2.5:14b",
+            "log_thoughts_path": str(tmp_path / "loop.log"),
         }
     )
     advice = coach_on.advise(ctx, lang="zh-Hant", turn=2, phase="command")
@@ -233,7 +235,14 @@ def test_openai_mcp_coach_400_toolless_fallback(tmp_path: Path) -> None:
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     coach = OpenAIMcpCoach(config_path=cfg_path, http_client=client)
-    coach.save_config({"enabled": True, "base_url": "http://mock-llm.local/v1", "model": "local-gguf"})
+    coach.save_config(
+        {
+            "enabled": True,
+            "base_url": "http://mock-llm.local/v1",
+            "model": "local-gguf",
+            "log_thoughts_path": str(tmp_path / "fallback.log"),
+        }
+    )
     advice = coach.advise(ctx, lang="zh-Hant", turn=2, phase="command")
     assert advice.error is None
     assert "守住" in advice.text
@@ -302,3 +311,186 @@ def test_fastapi_teams_llm_and_mcp_endpoints(tmp_path: Path) -> None:
     del_resp = client.delete(f"/api/teams/{t_id}")
     assert del_resp.status_code == 200
     assert del_resp.json()["deleted"] == t_id
+
+
+def test_llm_prompt_rules_roster_context_length_and_thought_log(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ctx = _make_sample_ctx(tmp_path)
+    thought_log = tmp_path / "thoughts.log"
+    monkeypatch.setenv("POKE_HELPER_LLM_ENABLED", "true")
+    monkeypatch.setenv("POKE_HELPER_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
+    monkeypatch.setenv("POKE_HELPER_LLM_MODEL", "qwen3:14b")
+    monkeypatch.setenv("POKE_HELPER_LLM_CONTEXT_LENGTH", "1024")
+    monkeypatch.setenv("POKE_HELPER_LLM_MAX_TOKENS", "512")
+    monkeypatch.setenv("POKE_HELPER_LLM_LOG_PATH", str(thought_log))
+
+    calls: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        calls.append(body)
+        assert body["max_tokens"] == 512
+        assert body["options"]["num_ctx"] == 1024
+
+        sys_msg = body["messages"][0]["content"]
+        usr_msg = body["messages"][1]["content"]
+        assert "BATTLE OBJECTIVE" in sys_msg
+        assert "TOOL-ROUTING PLAYBOOK" in sys_msg
+        assert "floor(floor(22" not in sys_msg
+        for tool_name in (
+            "get_tactical_context",
+            "calculate_damage_tool",
+            "compare_speeds",
+            "lookup_pokemon",
+            "lookup_move",
+            "infer_opponent_build",
+        ):
+            assert tool_name in sys_msg
+        assert "ONLY ONE concise, direct tactical sentence" in sys_msg
+        assert "我方精靈" in usr_msg and "烈咬陸鯊" in usr_msg and "班基拉斯" in usr_msg
+        assert "對手精靈" in usr_msg and "熾焰咆哮虎" in usr_msg
+
+        if len(calls) == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "reasoning_content": "先確認速度與對手可能道具。",
+                                "content": None,
+                                "tool_calls": [
+                                    {
+                                        "id": "tc_lookup",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "lookup_pokemon",
+                                            "arguments": json.dumps({"query": "Garchomp"}),
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                },
+            )
+
+        tool_msg = next(m for m in body["messages"] if m.get("role") == "tool")
+        # Context length=1024 caps each serialized tool result to <= ~1536 chars
+        assert len(tool_msg["content"]) <= 1600
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "reasoning_content": "烈咬陸鯊141速快過咆哮虎，大地之力可直接擊倒。",
+                            "content": (
+                                "<think>計算傷害後確認大地之力確一。</think>\n\n"
+                                "**推薦操作**：建議烈咬陸鯊直接使用大地之力擊倒熾焰咆哮虎。\n"
+                                "備選方案：若懷疑氣勢披帶可改用守住試探。"
+                            ),
+                        }
+                    }
+                ]
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    coach = OpenAIMcpCoach(config_path=tmp_path / "nonexistent.yaml", http_client=client)
+    assert coach.config.context_length == 1024
+    assert coach.config.max_tokens == 512
+
+    advice = coach.advise(ctx, lang="zh-Hant", turn=2, phase="command", battle_format="doubles")
+    assert advice.error is None
+    # Public text is strictly stripped of thoughts & condensed to the single sentence
+    assert "<think>" not in advice.text
+    assert "備選方案" not in advice.text
+    assert advice.text == "推薦操作：建議烈咬陸鯊直接使用大地之力擊倒熾焰咆哮虎。"
+
+    # Full thoughts must be persisted in the log file
+    log_text = thought_log.read_text(encoding="utf-8")
+    assert "先確認速度與對手可能道具。" in log_text
+    assert "計算傷害後確認大地之力確一。" in log_text
+    assert "烈咬陸鯊141速快過咆哮虎" in log_text
+    assert "FinalAdvice: 推薦操作：建議烈咬陸鯊直接使用大地之力擊倒熾焰咆哮虎。" in log_text
+
+
+def test_mcp_calculate_damage_full_rules_and_live_auto_injection(tmp_path: Path) -> None:
+    ctx = _make_sample_ctx(tmp_path)
+
+    # 1. Live auto-injection: attacker=烈咬陸鯊 (Life Orb 1.3x + SpA 143) -> 大地之力 hits 熾焰咆哮虎 (88% HP)
+    res_live = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {"attacker": "烈咬陸鯊", "defender": "熾焰咆哮虎", "move": "大地之力"},
+        ctx=ctx,
+    )
+    assert res_live["applied_modifiers"]["item_mult"] == 1.3
+    assert "殘血 88%" in res_live["ko_at_current_hp"]
+
+    # 2. Weather (Sandstorm boosts Rock SpD 1.5x) & Grassy Terrain (Earthquake 0.5x)
+    dmg_normal = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {"attacker": "烈咬陸鯊", "defender": "班基拉斯", "move": "大地之力", "use_live_context": False},
+        ctx=ctx,
+    )
+    dmg_sand = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {"attacker": "烈咬陸鯊", "defender": "班基拉斯", "move": "大地之力", "weather": "沙暴", "use_live_context": False},
+        ctx=ctx,
+    )
+    assert dmg_sand["max_dmg"] < dmg_normal["min_dmg"]
+
+    dmg_eq_plain = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {"attacker": "烈咬陸鯊", "defender": "熾焰咆哮虎", "move": "地震", "use_live_context": False},
+        ctx=ctx,
+    )
+    dmg_eq_grassy = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {"attacker": "烈咬陸鯊", "defender": "熾焰咆哮虎", "move": "地震", "terrain": "青草場地", "use_live_context": False},
+        ctx=ctx,
+    )
+    assert dmg_eq_grassy["max_dmg"] < dmg_eq_plain["max_dmg"]
+
+    # 3. Intimidate (-1 Atk) & Burn & Screen vs Crit bypass
+    dmg_intimidated = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {
+            "attacker": "班基拉斯",
+            "defender": "熾焰咆哮虎",
+            "move": "岩崩",
+            "attacker_stage": -1,
+            "has_screen": True,
+            "is_burned": True,
+            "use_live_context": False,
+        },
+        ctx=ctx,
+    )
+    dmg_crit_bypass = dispatch_mcp_tool(
+        "calculate_damage_tool",
+        {
+            "attacker": "班基拉斯",
+            "defender": "熾焰咆哮虎",
+            "move": "岩崩",
+            "attacker_stage": -1,
+            "has_screen": True,
+            "is_burned": True,
+            "is_crit": True,
+            "use_live_context": False,
+        },
+        ctx=ctx,
+    )
+    assert dmg_crit_bypass["min_dmg"] > dmg_intimidated["max_dmg"] * 3
+
+    # 4. compare_speeds auto-injects 烈咬陸鯊 exact speed (141) from live session
+    spd_live = dispatch_mcp_tool(
+        "compare_speeds",
+        {"player_pokemon": "烈咬陸鯊", "opponent_pokemon": "熾焰咆哮虎"},
+        ctx=ctx,
+    )
+    assert spd_live["player"]["exact_speed"] == 141
